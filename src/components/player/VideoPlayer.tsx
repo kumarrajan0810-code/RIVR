@@ -20,6 +20,8 @@ interface VideoPlayerProps {
   title?: string;
   subtitle?: string;
   onBack?: () => void;
+  onResumeAccept?: () => void;
+  onResumeDismiss?: () => void;
   onStartOver?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number, progressPct?: number) => void;
   startAt?: number;
@@ -53,6 +55,7 @@ function buildResumedEmbedUrl(
       parsed.searchParams.delete("progress");
       parsed.searchParams.delete("startAt");
       parsed.searchParams.delete("t");
+      parsed.searchParams.delete("time");
       return parsed.toString();
     }
 
@@ -61,9 +64,12 @@ function buildResumedEmbedUrl(
     } else if (prov === "vidlink" || prov === "vidfast") {
       parsed.searchParams.set("startAt", String(sec));
       parsed.searchParams.set("t", String(sec));
+      parsed.searchParams.set("progress", String(sec));
     } else {
       parsed.searchParams.set("t", String(sec));
       parsed.searchParams.set("progress", String(sec));
+      parsed.searchParams.set("startAt", String(sec));
+      parsed.searchParams.set("time", String(sec));
     }
     return parsed.toString();
   } catch {
@@ -79,6 +85,8 @@ export function VideoPlayer({
   title,
   subtitle,
   onBack,
+  onResumeAccept,
+  onResumeDismiss,
   onStartOver,
   onTimeUpdate,
   startAt = 0,
@@ -115,11 +123,20 @@ export function VideoPlayer({
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState(0);
   const [dismissedResumeKey, setDismissedResumeKey] = useState<string>("");
+  const [activatedStreamResumeKey, setActivatedStreamResumeKey] = useState<string>("");
   const [restartNonce, setRestartNonce] = useState(0);
+  const [resumeNonce, setResumeNonce] = useState(0);
 
-  const resumeKey =
-    startAt > 0 ? `${currentEpisodeId || "movie"}-${Math.floor(startAt)}` : "";
+  const resumeKey = startAt > 0 ? currentEpisodeId || "movie" : "";
   const showResumeBanner = Boolean(resumeKey && dismissedResumeKey !== resumeKey);
+  const currentStreamResumeKey =
+    stream && startAt > 0
+      ? `${currentEpisodeId || "movie"}::${stream.id}::${Math.floor(startAt)}`
+      : "";
+  const isResumeActivatedForStream = Boolean(
+    currentStreamResumeKey && activatedStreamResumeKey === currentStreamResumeKey
+  );
+  const effectiveResumeSeconds = isResumeActivatedForStream ? startAt : 0;
 
   useEffect(() => {
     if (!showSourceMenu) return;
@@ -139,22 +156,16 @@ export function VideoPlayer({
     };
   }, [showSourceMenu]);
 
-  useEffect(() => {
-    if (!resumeKey) return;
-    const timer = setTimeout(() => setDismissedResumeKey(resumeKey), 6000);
-    return () => clearTimeout(timer);
-  }, [resumeKey]);
-
   const isExternalEmbed = stream?.type === StreamType.EXTERNAL || Boolean(stream && !stream.isHls);
   const effectiveEmbedUrl =
     stream && isExternalEmbed
-      ? buildResumedEmbedUrl(stream.url, stream.provider, startAt)
+      ? buildResumedEmbedUrl(stream.url, stream.provider, effectiveResumeSeconds)
       : stream?.url || "";
 
   const mountedAtRef = useRef<number>(Date.now());
   useEffect(() => {
     mountedAtRef.current = Date.now();
-  }, [effectiveEmbedUrl, currentEpisodeId, restartNonce]);
+  }, [effectiveEmbedUrl, currentEpisodeId, restartNonce, resumeNonce]);
 
   // ---- PostMessage listener for Videasy & Vidking iframe progress tracking ----
   useEffect(() => {
@@ -182,8 +193,8 @@ export function VideoPlayer({
           }
 
           if (typeof cur === "number" && typeof dur === "number" && dur > 0) {
-            // Ignore initial 0-second ticks during the first 4.5s while embed seeks to startAt
-            if (startAt > 10 && cur < 5 && Date.now() - mountedAtRef.current < 4500) {
+            // Ignore initial 0-second ticks during the first 4.5s while embed seeks to effectiveResumeSeconds
+            if (effectiveResumeSeconds > 10 && cur < 5 && Date.now() - mountedAtRef.current < 4500) {
               return;
             }
             setCurrentTime(cur);
@@ -198,7 +209,7 @@ export function VideoPlayer({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isExternalEmbed, startAt, setCurrentTime, setDuration, onTimeUpdate]);
+  }, [isExternalEmbed, effectiveResumeSeconds, setCurrentTime, setDuration, onTimeUpdate]);
 
   // ---- HLS setup for direct video ----
   useEffect(() => {
@@ -255,7 +266,7 @@ export function VideoPlayer({
         video.src = stream.url;
       }
 
-      video.currentTime = startAt > 0 ? startAt : 0;
+      video.currentTime = 0;
 
       if (autoPlay) {
         video.play().catch(() => {});
@@ -267,7 +278,7 @@ export function VideoPlayer({
     return () => {
       hls?.destroy();
     };
-  }, [stream, startAt, autoPlay, isExternalEmbed]);
+  }, [stream, autoPlay, isExternalEmbed]);
 
   // ---- Video event handlers ----
   useEffect(() => {
@@ -817,22 +828,52 @@ export function VideoPlayer({
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const handleTriggerResume = () => {
+    if (!stream || startAt <= 0) return;
+    setActivatedStreamResumeKey(currentStreamResumeKey);
+    onResumeAccept?.();
+
+    if (!isExternalEmbed && videoRef.current) {
+      const vid = videoRef.current;
+      const target = startAt;
+      if (vid.readyState >= 1) {
+        vid.currentTime = target;
+        vid.play().catch(() => {});
+      } else {
+        vid.addEventListener(
+          "loadedmetadata",
+          () => {
+            vid.currentTime = target;
+            vid.play().catch(() => {});
+          },
+          { once: true }
+        );
+      }
+    } else {
+      setResumeNonce((n) => n + 1);
+    }
+  };
+
   const renderResumeToast = () => {
     if (!showResumeBanner) return null;
+    const timestampLabel = formatResumeTimestamp(startAt);
     return (
       <div
         className="absolute top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="inline-flex items-center gap-3 bg-[#111116]/94 backdrop-blur-2xl border border-white/[0.14] px-3.5 py-2 shadow-[0_18px_48px_rgba(0,0,0,0.9)] chamfer-dock">
+        <div className="inline-flex items-center gap-2.5 sm:gap-3 bg-[#111116]/94 backdrop-blur-2xl border border-white/[0.14] px-3.5 py-2 shadow-[0_18px_48px_rgba(0,0,0,0.9)] chamfer-dock">
           <span className="w-6 h-6 rounded-md bg-[#E2B788]/15 border border-[#E2B788]/35 flex items-center justify-center text-[#E2B788] flex-shrink-0">
             <RotateCcw className="w-3.5 h-3.5" />
           </span>
 
           <div className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-            <span className="text-zinc-300 font-medium">Resumed from</span>
+            <span className="text-zinc-300 font-medium">
+              {isResumeActivatedForStream ? "Resumed at" : "Resume from"}
+            </span>
             <span className="font-mono font-bold text-[#E2B788] tabular-nums">
-              {formatResumeTimestamp(startAt)}
+              {timestampLabel}
+              {!isResumeActivatedForStream ? "?" : ""}
             </span>
           </div>
 
@@ -840,24 +881,41 @@ export function VideoPlayer({
 
           <button
             type="button"
-            onClick={() => {
-              if (!isExternalEmbed && videoRef.current) {
-                videoRef.current.currentTime = 0;
-              } else {
-                setRestartNonce((n) => n + 1);
-              }
-              setDismissedResumeKey(resumeKey);
-              onStartOver?.();
-            }}
-            className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-[#F4F4F5] text-zinc-200 hover:text-[#08080B] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={handleTriggerResume}
+            title={`Resume on ${stream?.provider || "current source"} at ${timestampLabel}`}
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-[#E2B788] hover:bg-[#F0CCA3] text-[#08080B] transition-colors cursor-pointer whitespace-nowrap shadow-sm"
           >
-            Start Over
+            <Play className="w-3 h-3 fill-current" />
+            <span>{isResumeActivatedForStream ? "Re-sync" : "Resume"}</span>
           </button>
+
+          {isResumeActivatedForStream && (
+            <button
+              type="button"
+              onClick={() => {
+                setActivatedStreamResumeKey("");
+                if (!isExternalEmbed && videoRef.current) {
+                  videoRef.current.currentTime = 0;
+                } else {
+                  setRestartNonce((n) => n + 1);
+                }
+                setDismissedResumeKey(resumeKey);
+                onStartOver?.();
+              }}
+              className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-[#F4F4F5] text-zinc-200 hover:text-[#08080B] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Start Over
+            </button>
+          )}
 
           <button
             type="button"
-            onClick={() => setDismissedResumeKey(resumeKey)}
-            aria-label="Dismiss resume notification"
+            onClick={() => {
+              setDismissedResumeKey(resumeKey);
+              onResumeDismiss?.();
+            }}
+            aria-label="Close resume popup"
+            title="Close"
             className="p-1 text-zinc-400 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
@@ -957,7 +1015,7 @@ export function VideoPlayer({
         <div className="w-full h-full flex-1 relative bg-black">
           {renderResumeToast()}
           <iframe
-            key={`${currentEpisodeId || "movie"}-${effectiveEmbedUrl}-${restartNonce}`}
+            key={`${currentEpisodeId || "movie"}-${effectiveEmbedUrl}-${restartNonce}-${resumeNonce}`}
             src={effectiveEmbedUrl}
             className="w-full h-full border-0 absolute inset-0"
             allowFullScreen={true}

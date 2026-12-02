@@ -64,6 +64,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   const [availableStreams, setAvailableStreams] = useState<Stream[]>([]);
   const [currentStream, setCurrentStream] = useState<Stream | null>(null);
   const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
+  const [resumeState, setResumeState] = useState<{
+    key: string;
+    decision: "pending" | "resumed" | "dismissed";
+    anchorPoint: number;
+  }>({ key: "", decision: "pending", anchorPoint: 0 });
 
   // Explicit user-selected source preference (persists across back navigation, replays, and tabs)
   const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
@@ -173,11 +178,27 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   }, [id, media, activeSeason]);
 
   // Resume position: URL parameter ?t=... takes precedence, then saved progress
+  const activeEpisodeKey = `${id}::${episodeId || "movie"}`;
   const savedProgress = getProgress(id, episodeId);
-  const startAt =
+  const rawStartAt =
     parsedTime !== undefined && !isNaN(parsedTime) && parsedTime >= 0
       ? parsedTime
       : savedProgress?.position || 0;
+
+  const isSameResumeKey = resumeState.key === activeEpisodeKey;
+  const resumeDecision = isSameResumeKey ? resumeState.decision : "pending";
+  const startAt =
+    parsedTime === 0
+      ? 0
+      : isSameResumeKey
+      ? resumeState.anchorPoint
+      : rawStartAt;
+
+  const isWaitingForResumeChoice = startAt > 0 && resumeDecision === "pending";
+  const isWaitingForResumeChoiceRef = useRef(isWaitingForResumeChoice);
+  useEffect(() => {
+    isWaitingForResumeChoiceRef.current = isWaitingForResumeChoice;
+  }, [isWaitingForResumeChoice]);
 
   // Auto-redirect to first episode or saved episode if watching a series without ?episode=
   useEffect(() => {
@@ -281,7 +302,18 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     setCurrentStream(stream);
     saveExplicitProvider(id, stream.provider);
 
-    const preservedPos = Math.max(0, Math.floor(latestPositionRef.current || startAt || 0));
+    const preservedPos = isWaitingForResumeChoiceRef.current
+      ? Math.max(0, Math.floor(startAt))
+      : Math.max(0, Math.floor(latestPositionRef.current || startAt || 0));
+
+    if (resumeDecision === "resumed" || isSameResumeKey) {
+      setResumeState({
+        key: activeEpisodeKey,
+        decision: resumeDecision,
+        anchorPoint: preservedPos,
+      });
+    }
+
     if (media && streamMatchesEpisode) {
       const existing = getProgress(id, episodeId);
       const totalDur = existing?.duration || estimatedRuntimeSeconds;
@@ -410,6 +442,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
     const interval = setInterval(() => {
+      if (isWaitingForResumeChoiceRef.current) {
+        lastTickWallTimeRef.current = Date.now();
+        return;
+      }
+
       const now = Date.now();
       // Avoid overriding when iframe/video emitted a live timeupdate recently
       if (now - lastLiveReportRef.current < 3500) {
@@ -444,7 +481,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
   const flushCurrentProgress = () => {
-    if (!media || !streamMatchesEpisode) return;
+    if (!media || !streamMatchesEpisode || isWaitingForResumeChoiceRef.current) return;
     const now = Date.now();
     const current = getProgress(id, episodeId);
     let finalPos = Math.max(latestPositionRef.current, current?.position ?? startAt ?? 0);
@@ -490,7 +527,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   }, []);
 
   const handleTimeUpdate = (currentTime: number, duration: number, progressPct?: number) => {
-    if (duration <= 0 || !media || !streamMatchesEpisode) return;
+    if (duration <= 0 || !media || !streamMatchesEpisode || isWaitingForResumeChoiceRef.current) return;
     lastLiveReportRef.current = Date.now();
     lastTickWallTimeRef.current = Date.now();
     latestPositionRef.current = Math.floor(currentTime);
@@ -508,9 +545,77 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     });
   };
 
+  const handleResumeAccept = () => {
+    const targetPos = Math.max(0, Math.floor(startAt));
+    latestPositionRef.current = targetPos;
+    lastTickWallTimeRef.current = Date.now();
+    lastLiveReportRef.current = 0;
+    isWaitingForResumeChoiceRef.current = false;
+    setResumeState({
+      key: activeEpisodeKey,
+      decision: "resumed",
+      anchorPoint: targetPos,
+    });
+    if (media && streamMatchesEpisode) {
+      const existing = getProgress(id, episodeId);
+      const totalDur = existing?.duration || estimatedRuntimeSeconds;
+      const pct =
+        targetPos > 0
+          ? Math.min(Math.max(Math.round((targetPos / totalDur) * 100), 1), 90)
+          : 1;
+      recordProgress(media, {
+        mediaId: id,
+        episodeId,
+        ...epMeta,
+        position: targetPos,
+        duration: totalDur,
+        percentage: pct,
+        provider: currentStream?.provider || preferredProviderRef.current || undefined,
+        lastWatched: new Date().toISOString(),
+        completed: false,
+      });
+    }
+  };
+
+  const handleResumeDismiss = () => {
+    if (resumeDecision === "pending") {
+      latestPositionRef.current = 0;
+      lastTickWallTimeRef.current = Date.now();
+      lastLiveReportRef.current = 0;
+      isWaitingForResumeChoiceRef.current = false;
+      setResumeState({
+        key: activeEpisodeKey,
+        decision: "dismissed",
+        anchorPoint: 0,
+      });
+      if (media && streamMatchesEpisode) {
+        const existing = getProgress(id, episodeId);
+        const totalDur = existing?.duration || estimatedRuntimeSeconds;
+        recordProgress(media, {
+          mediaId: id,
+          episodeId,
+          ...epMeta,
+          position: 0,
+          duration: totalDur,
+          percentage: 1,
+          provider: currentStream?.provider || preferredProviderRef.current || undefined,
+          lastWatched: new Date().toISOString(),
+          completed: false,
+        });
+      }
+    }
+  };
+
   const handleStartOver = () => {
     latestPositionRef.current = 0;
     lastTickWallTimeRef.current = Date.now();
+    lastLiveReportRef.current = 0;
+    isWaitingForResumeChoiceRef.current = false;
+    setResumeState({
+      key: activeEpisodeKey,
+      decision: "dismissed",
+      anchorPoint: 0,
+    });
     if (media) {
       const totalDur = estimatedRuntimeSeconds;
       recordProgress(media, {
@@ -556,6 +661,8 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       title={media?.title ?? "Playing Media"}
       subtitle={subtitle}
       startAt={startAt}
+      onResumeAccept={handleResumeAccept}
+      onResumeDismiss={handleResumeDismiss}
       onStartOver={handleStartOver}
       onTimeUpdate={handleTimeUpdate}
       onBack={handleBack}
