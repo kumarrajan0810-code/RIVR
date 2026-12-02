@@ -37,7 +37,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Barbie, The Wolf of Wall Street, Babylon",
-    image: "https://image.tmdb.org/t/p/w500/8LqG2N6j98lFGMpuYsRUAhOunSd.jpg",
+    image: "https://image.tmdb.org/t/p/w500/jWzN6U6gHkOSkuXfzS3P8dteJDo.jpg",
     searchQuery: "Margot Robbie",
   },
   {
@@ -47,7 +47,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FROM",
     type: "director",
     knownFor: "Oppenheimer, Inception, The Dark Knight",
-    image: "https://image.tmdb.org/t/p/w500/xuAIuYSmsUzKlUMBFGVZaWsY3Z5.jpg",
+    image: "https://image.tmdb.org/t/p/w500/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg",
     searchQuery: "Christopher Nolan",
   },
   {
@@ -57,7 +57,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FROM",
     type: "director",
     knownFor: "Dune, Blade Runner 2049, Arrival",
-    image: "https://image.tmdb.org/t/p/w500/kQoK6EomqNlQZkHj5qX20XyWjG2.jpg",
+    image: "https://image.tmdb.org/t/p/w500/xzQYqb4nR8xT7Zdw5itbEL9K3fd.jpg",
     searchQuery: "Denis Villeneuve",
   },
   {
@@ -67,7 +67,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Oppenheimer, Peaky Blinders, Inception",
-    image: "https://image.tmdb.org/t/p/w500/360RhrAY74eAezflkiz09x79Z7W.jpg",
+    image: "https://image.tmdb.org/t/p/w500/2lKs67r7FI4bPu0AXxMUJZxmUXn.jpg",
     searchQuery: "Cillian Murphy",
   },
   {
@@ -77,7 +77,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Dune, Wonka, Call Me by Your Name",
-    image: "https://image.tmdb.org/t/p/w500/BE2sdjpgsa2rNTFa66f7upkaOP.jpg",
+    image: "https://image.tmdb.org/t/p/w500/dFxpwRpmzpVfP1zjluH68DeQhyj.jpg",
     searchQuery: "Timothée Chalamet",
   },
   {
@@ -87,7 +87,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Dune, Euphoria, Challengers",
-    image: "https://image.tmdb.org/t/p/w500/r3A7evO7aqNVrhGFgOPVb5yBBuY.jpg",
+    image: "https://image.tmdb.org/t/p/w500/1qup8tSt95HLbcy2c2xrx4iJNxv.jpg",
     searchQuery: "Zendaya",
   },
   {
@@ -97,7 +97,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FROM",
     type: "director",
     knownFor: "Pulp Fiction, Django Unchained, Kill Bill",
-    image: "https://image.tmdb.org/t/p/w500/1gjcpEr9uGSDflflhh2v64D5k5Z.jpg",
+    image: "https://image.tmdb.org/t/p/w500/1gjcpAa99FAOWGnrUvHEXXsRs7o.jpg",
     searchQuery: "Quentin Tarantino",
   },
   {
@@ -107,7 +107,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "The Last of Us, The Mandalorian, Gladiator II",
-    image: "https://image.tmdb.org/t/p/w500/9vyK799QgvvvWFsQ2Z26e7XkI1l.jpg",
+    image: "https://image.tmdb.org/t/p/w500/cuhkTL3MezjArl80MnYl6QJQ4PQ.jpg",
     searchQuery: "Pedro Pascal",
   },
   {
@@ -117,7 +117,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FROM",
     type: "director",
     knownFor: "Killers of the Flower Moon, GoodFellas, Taxi Driver",
-    image: "https://image.tmdb.org/t/p/w500/9U9Y5GIBdiKH0BsHG90fK6a4B.jpg",
+    image: "https://image.tmdb.org/t/p/w500/g3DjfKsgZQWZiw30I20hZVk1oMX.jpg",
     searchQuery: "Martin Scorsese",
   },
   {
@@ -127,7 +127,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Poor Things, La La Land, Cruella",
-    image: "https://image.tmdb.org/t/p/w500/cZ8A3n0W83u1L0H8M1y0p4H8.jpg",
+    image: "https://image.tmdb.org/t/p/w500/mstXxlDqhoK0s0molsNpskJ1wLH.jpg",
     searchQuery: "Emma Stone",
   },
   {
@@ -137,7 +137,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FEATURING",
     type: "actor",
     knownFor: "Inception, Titanic, The Wolf of Wall Street",
-    image: "https://image.tmdb.org/t/p/w500/wo2hxAzv4v7m72mC6t6bVvW9WfG.jpg",
+    image: "https://image.tmdb.org/t/p/w500/wo2hJpn04vbtmh0B9utCFdsQhxM.jpg",
     searchQuery: "Leonardo DiCaprio",
   },
   {
@@ -147,7 +147,7 @@ export const STAR_POWER_LIST: StarPerson[] = [
     role: "FROM",
     type: "director",
     knownFor: "The Boy and the Heron, Spirited Away, Princess Mononoke",
-    image: "https://image.tmdb.org/t/p/w500/vG6a1bC6s8k9L0H8M1y0p4H8.jpg",
+    image: "https://image.tmdb.org/t/p/w500/ouhjt9KugzhWtdEyBPipihB3ic8.jpg",
     searchQuery: "Hayao Miyazaki",
   },
 ];

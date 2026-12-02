@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Search, Film, Star, Sparkles, Loader2 } from "lucide-react";
+import { Search, Film, Star, Sparkles, Loader2, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { StarPerson } from "@/lib/stars";
 
@@ -12,6 +12,7 @@ export default function StarsPage() {
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "actor" | "director">("all");
   const [loading, setLoading] = useState(true);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isSearching, startTransition] = useTransition();
 
   // Load initial stars
@@ -171,13 +172,22 @@ export default function StarsPage() {
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 z-20 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent skew-x-12"
                     />
-                    <Image
-                      src={star.image}
-                      alt={star.name}
-                      fill
-                      className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                      sizes="(max-width: 768px) 160px, 220px"
-                    />
+                    {star.image && !failedImages[star.id] ? (
+                      <Image
+                        src={star.image}
+                        alt={star.name}
+                        fill
+                        className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                        sizes="(max-width: 768px) 160px, 220px"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [star.id]: true }))
+                        }
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-[#14141C] text-zinc-600">
+                        <User className="w-12 h-12 opacity-60" />
+                      </div>
+                    )}
 
                     <div className="absolute inset-0 bg-gradient-to-t from-[#060609] via-[#060609]/35 to-transparent opacity-95 group-hover:opacity-85 transition-opacity" />
 
