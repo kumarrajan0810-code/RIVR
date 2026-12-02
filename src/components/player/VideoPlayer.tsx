@@ -56,12 +56,23 @@ function buildResumedEmbedUrl(
       parsed.searchParams.delete("startAt");
       parsed.searchParams.delete("t");
       parsed.searchParams.delete("time");
+      if (prov === "vidlink") {
+        parsed.searchParams.delete("player");
+      }
       return parsed.toString();
     }
 
     if (prov === "videasy" || prov === "vidking" || prov === "vidy") {
       parsed.searchParams.set("progress", String(sec));
-    } else if (prov === "vidlink" || prov === "vidfast") {
+    } else if (prov === "vidlink") {
+      // VidLink's default Vidstack player assigns currentTime before HLS loads and checks > 1s;
+      // its JWPlayer mode waits for `ready` before calling `.seek(startAt)`.
+      parsed.searchParams.set("player", "jw");
+      parsed.searchParams.set("startAt", String(Math.max(2, sec)));
+      parsed.searchParams.delete("t");
+      parsed.searchParams.delete("progress");
+      parsed.searchParams.delete("time");
+    } else if (prov === "vidfast") {
       parsed.searchParams.set("startAt", String(sec));
       parsed.searchParams.set("t", String(sec));
       parsed.searchParams.set("progress", String(sec));
