@@ -34,6 +34,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
   const [availableStreams, setAvailableStreams] = useState<Stream[]>([]);
   const [currentStream, setCurrentStream] = useState<Stream | null>(null);
+  const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
 
   // Preferred server/provider lock for this series (persists during the session)
   const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
@@ -265,7 +266,12 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   };
 
   // Load streams whenever episodeId changes, keeping user's chosen server fixed
+  const activeStreamKey = `${id}::${episodeId || "movie"}`;
+
   useEffect(() => {
+    let active = true;
+    const requestKey = `${id}::${episodeId || "movie"}`;
+
     async function loadStreams() {
       const results = await Promise.allSettled([
         debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
@@ -279,6 +285,8 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         cineProProvider.getStreams(id, episodeId),
         autoEmbedProvider.getStreams(id, episodeId),
       ]);
+
+      if (!active) return;
 
       const streams: Stream[] = [];
       results.forEach((res) => {
@@ -303,13 +311,10 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         );
       }
 
-      // If matched, keep playing on that same server!
-      // Otherwise fallback to first available stream
       const chosenStream = matchedStream || streams[0] || null;
       setCurrentStream(chosenStream);
+      setLoadedStreamKey(requestKey);
 
-      // If user hasn't explicitly picked a server yet, initialize it to the playing stream
-      // so subsequent "Next Episode" clicks stay on this exact same server
       if (chosenStream && !target) {
         preferredProviderRef.current = chosenStream.provider;
         setPreferredProvider(chosenStream.provider);
@@ -322,34 +327,44 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     }
 
     loadStreams();
+    return () => {
+      active = false;
+    };
   }, [id, episodeId, media, debridApiKey]);
 
-  // 1. Immediately record initial progress when media is loaded
+  const isStreamPending = loadedStreamKey !== activeStreamKey;
+  const streamMatchesEpisode = !isStreamPending && Boolean(currentStream);
+
+  // Record initial Continue Watching presence once stream matches current episode
   useEffect(() => {
-    if (!media) return;
-    const initialPos = startAt > 0 ? startAt : (savedProgress?.position || 15);
+    if (!media || !streamMatchesEpisode) return;
     const totalDur = (media.runtime || 120) * 60;
-    const initialPct = savedProgress?.percentage || Math.max(Math.round((initialPos / totalDur) * 100), 5);
+    const existing = getProgress(id, episodeId);
+    const initialPos = startAt > 0 ? startAt : existing?.position || 0;
+    const initialPct =
+      initialPos > 0 ? Math.min(Math.max(Math.round((initialPos / totalDur) * 100), 1), 94) : 1;
+
     recordProgress(media, {
       mediaId: id,
       episodeId,
       ...epMeta,
       position: initialPos,
       duration: totalDur,
-      percentage: Math.max(initialPct, 5),
+      percentage: initialPct,
       lastWatched: new Date().toISOString(),
       completed: false,
     });
-  }, [media, id, episodeId, startAt]);
+  }, [media, id, episodeId, startAt, streamMatchesEpisode]);
 
-  // 2. Continuous time tracker for iframe/video sessions
+  // Continuous fallback tracker while active episode stream is playing
   useEffect(() => {
-    if (!media) return;
+    if (!media || !streamMatchesEpisode) return;
     const interval = setInterval(() => {
       const current = getProgress(id, episodeId);
-      const newPos = (current?.position || startAt || 15) + 5;
+      const basePos = current?.position ?? startAt ?? 0;
+      const newPos = basePos + 5;
       const totalDur = (media.runtime || 120) * 60;
-      const newPct = Math.min(Math.round((newPos / totalDur) * 100), 90);
+      const newPct = Math.min(Math.max(Math.round((newPos / totalDur) * 100), 1), 90);
 
       recordProgress(media, {
         mediaId: id,
@@ -357,19 +372,19 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         ...epMeta,
         position: newPos,
         duration: totalDur,
-        percentage: Math.max(newPct, 5),
+        percentage: newPct,
         lastWatched: new Date().toISOString(),
         completed: false,
       });
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [media, id, episodeId, startAt]);
+  }, [media, id, episodeId, startAt, streamMatchesEpisode]);
 
   const handleTimeUpdate = (currentTime: number, duration: number, progressPct?: number) => {
-    if (duration <= 0 || !media) return;
+    if (duration <= 0 || !media || !streamMatchesEpisode) return;
     const percentage = progressPct !== undefined ? progressPct : Math.round((currentTime / duration) * 100);
-    const progressData = {
+    recordProgress(media, {
       mediaId: id,
       episodeId,
       ...epMeta,
@@ -378,8 +393,29 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       percentage,
       lastWatched: new Date().toISOString(),
       completed: percentage >= 90,
-    };
-    recordProgress(media, progressData);
+    });
+  };
+
+  const handleStartOver = () => {
+    if (media) {
+      const totalDur = (media.runtime || 120) * 60;
+      recordProgress(media, {
+        mediaId: id,
+        episodeId,
+        ...epMeta,
+        position: 0,
+        duration: totalDur,
+        percentage: 1,
+        lastWatched: new Date().toISOString(),
+        completed: false,
+      });
+    }
+    const currentServer = currentStream?.provider || preferredProviderRef.current;
+    const params = new URLSearchParams();
+    if (episodeId) params.set("episode", episodeId);
+    if (currentServer) params.set("server", currentServer);
+    params.set("t", "0");
+    router.replace(`/watch/${id}?${params.toString()}`);
   };
 
   // Build player subtitle
@@ -393,12 +429,14 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <VideoPlayer
-      stream={currentStream}
+      stream={streamMatchesEpisode ? currentStream : null}
+      isLoadingStream={isStreamPending}
       availableStreams={availableStreams}
       onSelectStream={handleSelectStream}
       title={media?.title ?? "Playing Media"}
       subtitle={subtitle}
       startAt={startAt}
+      onStartOver={handleStartOver}
       onTimeUpdate={handleTimeUpdate}
       onBack={() => router.back()}
       autoPlay

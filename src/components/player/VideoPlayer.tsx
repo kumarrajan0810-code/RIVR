@@ -5,7 +5,7 @@ import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize,
   PictureInPicture2, SkipForward, SkipBack,
   Subtitles, Loader2, ListVideo, X,
-  Server, ChevronDown, Check, ChevronLeft,
+  Server, ChevronDown, Check, ChevronLeft, RotateCcw,
 } from "lucide-react";
 import { cn, formatRuntime } from "@/lib/utils";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -14,11 +14,13 @@ import { StreamType, type Stream, type Episode, type Season } from "@/providers/
 
 interface VideoPlayerProps {
   stream: Stream | null;
+  isLoadingStream?: boolean;
   availableStreams?: Stream[];
   onSelectStream?: (stream: Stream) => void;
   title?: string;
   subtitle?: string;
   onBack?: () => void;
+  onStartOver?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number, progressPct?: number) => void;
   startAt?: number;
   autoPlay?: boolean;
@@ -39,11 +41,13 @@ interface VideoPlayerProps {
 
 export function VideoPlayer({
   stream,
+  isLoadingStream = false,
   availableStreams = [],
   onSelectStream,
   title,
   subtitle,
   onBack,
+  onStartOver,
   onTimeUpdate,
   startAt = 0,
   autoPlay = true,
@@ -78,7 +82,12 @@ export function VideoPlayer({
   const [showEpisodesDrawer, setShowEpisodesDrawer] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState(0);
-  const [showResumeBanner, setShowResumeBanner] = useState(Boolean(startAt && startAt > 0));
+  const [dismissedResumeKey, setDismissedResumeKey] = useState<string>("");
+  const [restartNonce, setRestartNonce] = useState(0);
+
+  const resumeKey =
+    startAt > 0 ? `${currentEpisodeId || "movie"}-${Math.floor(startAt)}` : "";
+  const showResumeBanner = Boolean(resumeKey && dismissedResumeKey !== resumeKey);
 
   useEffect(() => {
     if (!showSourceMenu) return;
@@ -99,12 +108,10 @@ export function VideoPlayer({
   }, [showSourceMenu]);
 
   useEffect(() => {
-    if (startAt && startAt > 0) {
-      setShowResumeBanner(true);
-      const timer = setTimeout(() => setShowResumeBanner(false), 4500);
-      return () => clearTimeout(timer);
-    }
-  }, [startAt]);
+    if (!resumeKey) return;
+    const timer = setTimeout(() => setDismissedResumeKey(resumeKey), 6000);
+    return () => clearTimeout(timer);
+  }, [resumeKey]);
 
   const isExternalEmbed = stream?.type === StreamType.EXTERNAL || Boolean(stream && !stream.isHls);
 
@@ -196,9 +203,7 @@ export function VideoPlayer({
         video.src = stream.url;
       }
 
-      if (startAt > 0) {
-        video.currentTime = startAt;
-      }
+      video.currentTime = startAt > 0 ? startAt : 0;
 
       if (autoPlay) {
         video.play().catch(() => {});
@@ -749,6 +754,101 @@ export function VideoPlayer({
     );
   };
 
+  const formatResumeTimestamp = (seconds: number): string => {
+    const s = Math.max(0, Math.floor(seconds));
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+    }
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const renderResumeToast = () => {
+    if (!showResumeBanner) return null;
+    return (
+      <div
+        className="absolute top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="inline-flex items-center gap-3 bg-[#111116]/94 backdrop-blur-2xl border border-white/[0.14] px-3.5 py-2 shadow-[0_18px_48px_rgba(0,0,0,0.9)] chamfer-dock">
+          <span className="w-6 h-6 rounded-md bg-[#E2B788]/15 border border-[#E2B788]/35 flex items-center justify-center text-[#E2B788] flex-shrink-0">
+            <RotateCcw className="w-3.5 h-3.5" />
+          </span>
+
+          <div className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+            <span className="text-zinc-300 font-medium">Resumed from</span>
+            <span className="font-mono font-bold text-[#E2B788] tabular-nums">
+              {formatResumeTimestamp(startAt)}
+            </span>
+          </div>
+
+          <span aria-hidden="true" className="w-[1px] h-4 bg-white/[0.12]" />
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!isExternalEmbed && videoRef.current) {
+                videoRef.current.currentTime = 0;
+              } else {
+                setRestartNonce((n) => n + 1);
+              }
+              setDismissedResumeKey(resumeKey);
+              onStartOver?.();
+            }}
+            className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-[#F4F4F5] text-zinc-200 hover:text-[#08080B] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Start Over
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDismissedResumeKey(resumeKey)}
+            aria-label="Dismiss resume notification"
+            className="p-1 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  if (isLoadingStream) {
+    return (
+      <div className="relative w-full h-screen bg-player-bg flex flex-col items-center justify-center text-foreground">
+        <div className="player-top-gradient absolute top-0 left-0 right-0 z-30 px-4 sm:px-6 pt-4 pb-10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-10 h-10 rounded-full bg-[#111116]/85 hover:bg-[#1C1C24] border border-white/[0.12] hover:border-[#E2B788]/50 backdrop-blur-xl text-white transition-all cursor-pointer shadow-lg flex items-center justify-center flex-shrink-0"
+              title="Back"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              {title && (
+                <h2 className="text-sm sm:text-base font-bold text-white drop-shadow truncate">
+                  {title}
+                </h2>
+              )}
+              {subtitle && (
+                <p className="text-xs text-zinc-400 truncate">{subtitle}</p>
+              )}
+            </div>
+          </div>
+        </div>
+        <Loader2 className="w-10 h-10 text-[#E2B788] animate-spin mb-3" />
+        <p className="text-xs font-mono uppercase tracking-widest text-zinc-400">
+          Loading stream...
+        </p>
+      </div>
+    );
+  }
+
   if (!stream) {
     return (
       <div className="w-full h-screen bg-player-bg flex items-center justify-center text-foreground">
@@ -803,16 +903,9 @@ export function VideoPlayer({
 
         {/* Iframe player with full fullscreen permissions */}
         <div className="w-full h-full flex-1 relative bg-black">
-          {showResumeBanner && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-[#181818]/95 border border-white/20 text-white px-4 py-2 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 text-xs font-medium animate-pulse">
-              <span className="w-2 h-2 rounded-full bg-white" />
-              <span>
-                Resumed from {Math.floor(startAt / 60)}:{(Math.floor(startAt % 60)).toString().padStart(2, "0")}
-              </span>
-            </div>
-          )}
+          {renderResumeToast()}
           <iframe
-            key={stream.url}
+            key={`${currentEpisodeId || "movie"}-${stream.url}-${restartNonce}`}
             src={stream.url}
             className="w-full h-full border-0 absolute inset-0"
             allowFullScreen={true}
@@ -849,15 +942,8 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* Resume Indicator Banner */}
-      {showResumeBanner && (
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-50 bg-[#181818]/95 border border-white/20 text-white px-4 py-2 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 text-xs font-medium pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-          <span>
-            Resumed from {Math.floor(startAt / 60)}:{(Math.floor(startAt % 60)).toString().padStart(2, "0")}
-          </span>
-        </div>
-      )}
+      {/* Resume Indicator Toast */}
+      {renderResumeToast()}
 
       {/* Controls overlay */}
       <div
