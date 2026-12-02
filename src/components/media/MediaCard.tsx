@@ -21,6 +21,17 @@ interface MediaCardProps {
 const CHAMFER_CLIP =
   "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))";
 
+function formatWatchedTimestamp(seconds?: number): string {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 export function MediaCard({
   item,
   progress,
@@ -143,7 +154,7 @@ export function MediaCard({
               </div>
               {progress && (
                 <span className="text-[10px] font-mono font-bold text-[#E2B788] uppercase tracking-wider bg-[#08080B]/95 px-2.5 py-0.5 rounded border border-[#E2B788]/40">
-                  Resume
+                  Resume · {formatWatchedTimestamp(progress.position)}
                 </span>
               )}
             </div>
@@ -161,7 +172,7 @@ export function MediaCard({
                 {progress ? (
                   <span className="text-[#E2B788] font-semibold">
                     {episodeLabel ? `${episodeLabel} · ` : ""}
-                    {Math.floor((progress.position || 0) / 60)}m watched
+                    {formatWatchedTimestamp(progress.position)} watched
                   </span>
                 ) : (
                   <>

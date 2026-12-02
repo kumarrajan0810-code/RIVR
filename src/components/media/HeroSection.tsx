@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import {
   Play,
   Plus,
@@ -14,8 +14,11 @@ import {
 } from "lucide-react";
 import { cn, formatRuntime } from "@/lib/utils";
 import { useWatchlistStore } from "@/stores/watchlistStore";
+import { useHistoryStore } from "@/stores/historyStore";
 import type { MediaItem } from "@/providers/core/types";
 import { MediaType } from "@/providers/core/types";
+
+const emptySubscribe = () => () => {};
 
 interface HeroSectionProps {
   items: MediaItem[];
@@ -34,6 +37,8 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
   const [paused, setPaused] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const { toggleItem, isInList: checkInList } = useWatchlistStore();
+  const historyItems = useHistoryStore((state) => state.items);
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const item = items[activeIndex];
 
@@ -63,6 +68,17 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
 
   const detailHref = getDetailHref(item);
   const inList = isInWatchlist ? isInWatchlist(item.id) : checkInList(item.id);
+  const savedItem = isClient ? historyItems.find((h) => h.id === item.id) : undefined;
+  const savedProgress = savedItem?.progress;
+  const hasSavedProgress = Boolean(savedProgress && savedProgress.position > 0);
+  const watchHref = hasSavedProgress
+    ? `/watch/${item.id}?${savedProgress?.episodeId ? `episode=${encodeURIComponent(savedProgress.episodeId)}&` : ""}t=${Math.floor(savedProgress!.position)}`
+    : `/watch/${item.id}`;
+  const watchCtaLabel = hasSavedProgress
+    ? savedProgress?.seasonNumber && savedProgress?.episodeNumber
+      ? `Resume S${savedProgress.seasonNumber}:E${savedProgress.episodeNumber}`
+      : "Resume"
+    : "Watch Now";
 
   const handleToggleTarget = (target: MediaItem) => {
     if (onAddToList && target.id === item.id) onAddToList(target);
@@ -172,7 +188,7 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
           {/* Clean Action Buttons + Discreet Slide Arrows */}
           <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
             <div className="flex items-center flex-wrap gap-3">
-              <Link href={`/watch/${item.id}`}>
+              <Link href={watchHref}>
                 <button
                   type="button"
                   className="inline-flex items-center gap-2.5 px-6 py-3 bg-[#F4F4F5] hover:bg-white text-[#08080B] font-bold text-sm uppercase tracking-wider transition-all shadow-[0_0_26px_rgba(244,244,245,0.22)] cursor-pointer active:scale-[0.98]"
@@ -182,7 +198,7 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
                   }}
                 >
                   <Play className="w-4 h-4 fill-[#08080B] text-[#08080B]" />
-                  <span>Watch Now</span>
+                  <span>{watchCtaLabel}</span>
                 </button>
               </Link>
 

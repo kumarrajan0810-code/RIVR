@@ -50,6 +50,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   });
 
   const preferredProviderRef = useRef<string | null>(preferredProvider);
+  const lastLiveReportRef = useRef<number>(0);
   useEffect(() => {
     preferredProviderRef.current = preferredProvider;
   }, [preferredProvider]);
@@ -275,13 +276,13 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     async function loadStreams() {
       const results = await Promise.allSettled([
         debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
+        videasyProvider.getStreams(id, episodeId),
+        vidkingProvider.getStreams(id, episodeId),
         vidyProvider.getStreams(id, episodeId),
         vidRiftProvider.getStreams(id, episodeId),
         atlanticProvider.getStreams(id, episodeId),
         ...discoveredEmbedProviders.map((provider) => provider.getStreams(id, episodeId)),
-        videasyProvider.getStreams(id, episodeId),
         vidlinkProvider.getStreams(id, episodeId),
-        vidkingProvider.getStreams(id, episodeId),
         cineProProvider.getStreams(id, episodeId),
         autoEmbedProvider.getStreams(id, episodeId),
       ]);
@@ -334,11 +335,16 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
   const isStreamPending = loadedStreamKey !== activeStreamKey;
   const streamMatchesEpisode = !isStreamPending && Boolean(currentStream);
+  const estimatedRuntimeSeconds =
+    (activeEpisode?.runtime ||
+      media?.runtime ||
+      (media?.type === MediaType.MOVIE ? 110 : 42)) * 60;
 
   // Record initial Continue Watching presence once stream matches current episode
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
-    const totalDur = (media.runtime || 120) * 60;
+    lastLiveReportRef.current = 0;
+    const totalDur = estimatedRuntimeSeconds;
     const existing = getProgress(id, episodeId);
     const initialPos = startAt > 0 ? startAt : existing?.position || 0;
     const initialPct =
@@ -354,16 +360,19 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       lastWatched: new Date().toISOString(),
       completed: false,
     });
-  }, [media, id, episodeId, startAt, streamMatchesEpisode]);
+  }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
   // Continuous fallback tracker while active episode stream is playing
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
     const interval = setInterval(() => {
+      // Avoid overriding when iframe/video emitted a live timeupdate recently
+      if (Date.now() - lastLiveReportRef.current < 4500) return;
+
       const current = getProgress(id, episodeId);
       const basePos = current?.position ?? startAt ?? 0;
       const newPos = basePos + 5;
-      const totalDur = (media.runtime || 120) * 60;
+      const totalDur = current?.duration || estimatedRuntimeSeconds;
       const newPct = Math.min(Math.max(Math.round((newPos / totalDur) * 100), 1), 90);
 
       recordProgress(media, {
@@ -379,10 +388,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [media, id, episodeId, startAt, streamMatchesEpisode]);
+  }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
   const handleTimeUpdate = (currentTime: number, duration: number, progressPct?: number) => {
     if (duration <= 0 || !media || !streamMatchesEpisode) return;
+    lastLiveReportRef.current = Date.now();
     const percentage = progressPct !== undefined ? progressPct : Math.round((currentTime / duration) * 100);
     recordProgress(media, {
       mediaId: id,

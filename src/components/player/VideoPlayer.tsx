@@ -39,6 +39,38 @@ interface VideoPlayerProps {
   episodesLoading?: boolean;
 }
 
+function buildResumedEmbedUrl(
+  rawUrl: string,
+  provider: string,
+  startSeconds: number
+): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const sec = Math.max(0, Math.floor(startSeconds));
+    const prov = provider.toLowerCase();
+
+    if (sec <= 0) {
+      parsed.searchParams.delete("progress");
+      parsed.searchParams.delete("startAt");
+      parsed.searchParams.delete("t");
+      return parsed.toString();
+    }
+
+    if (prov === "videasy" || prov === "vidking" || prov === "vidy") {
+      parsed.searchParams.set("progress", String(sec));
+    } else if (prov === "vidlink" || prov === "vidfast") {
+      parsed.searchParams.set("startAt", String(sec));
+      parsed.searchParams.set("t", String(sec));
+    } else {
+      parsed.searchParams.set("t", String(sec));
+      parsed.searchParams.set("progress", String(sec));
+    }
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
 export function VideoPlayer({
   stream,
   isLoadingStream = false,
@@ -114,6 +146,15 @@ export function VideoPlayer({
   }, [resumeKey]);
 
   const isExternalEmbed = stream?.type === StreamType.EXTERNAL || Boolean(stream && !stream.isHls);
+  const effectiveEmbedUrl =
+    stream && isExternalEmbed
+      ? buildResumedEmbedUrl(stream.url, stream.provider, startAt)
+      : stream?.url || "";
+
+  const mountedAtRef = useRef<number>(Date.now());
+  useEffect(() => {
+    mountedAtRef.current = Date.now();
+  }, [effectiveEmbedUrl, currentEpisodeId, restartNonce]);
 
   // ---- PostMessage listener for Videasy & Vidking iframe progress tracking ----
   useEffect(() => {
@@ -123,20 +164,31 @@ export function VideoPlayer({
       try {
         const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (data && typeof data === "object") {
+          let cur: number | undefined;
+          let dur: number | undefined;
+          let prog: number | undefined;
+
           // 1. Vidking event: { type: "PLAYER_EVENT", data: { event: "timeupdate", currentTime: 120, duration: 7200, progress: 1.6 } }
           if (data.type === "PLAYER_EVENT" && data.data) {
-            const { currentTime: cur, duration: dur, progress: prog } = data.data;
-            if (typeof cur === "number" && typeof dur === "number" && dur > 0) {
-              setCurrentTime(cur);
-              setDuration(dur);
-              onTimeUpdate?.(cur, dur, prog);
-            }
+            cur = data.data.currentTime;
+            dur = data.data.duration;
+            prog = data.data.progress;
           }
           // 2. Videasy event: { timestamp: 120, duration: 7200, progress: 1.6 }
-          else if (data.timestamp !== undefined && data.duration !== undefined && data.duration > 0) {
-            setCurrentTime(data.timestamp);
-            setDuration(data.duration);
-            onTimeUpdate?.(data.timestamp, data.duration, data.progress);
+          else if (data.timestamp !== undefined && data.duration !== undefined) {
+            cur = data.timestamp;
+            dur = data.duration;
+            prog = data.progress;
+          }
+
+          if (typeof cur === "number" && typeof dur === "number" && dur > 0) {
+            // Ignore initial 0-second ticks during the first 4.5s while embed seeks to startAt
+            if (startAt > 10 && cur < 5 && Date.now() - mountedAtRef.current < 4500) {
+              return;
+            }
+            setCurrentTime(cur);
+            setDuration(dur);
+            onTimeUpdate?.(cur, dur, prog);
           }
         }
       } catch {
@@ -146,7 +198,7 @@ export function VideoPlayer({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isExternalEmbed, setCurrentTime, setDuration, onTimeUpdate]);
+  }, [isExternalEmbed, startAt, setCurrentTime, setDuration, onTimeUpdate]);
 
   // ---- HLS setup for direct video ----
   useEffect(() => {
@@ -905,8 +957,8 @@ export function VideoPlayer({
         <div className="w-full h-full flex-1 relative bg-black">
           {renderResumeToast()}
           <iframe
-            key={`${currentEpisodeId || "movie"}-${stream.url}-${restartNonce}`}
-            src={stream.url}
+            key={`${currentEpisodeId || "movie"}-${effectiveEmbedUrl}-${restartNonce}`}
+            src={effectiveEmbedUrl}
             className="w-full h-full border-0 absolute inset-0"
             allowFullScreen={true}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen *"

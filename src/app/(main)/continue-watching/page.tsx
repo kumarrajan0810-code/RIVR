@@ -53,7 +53,14 @@ export default function ContinueWatchingPage() {
                   ? `/anime/${item.id}`
                   : `/tv/${item.id}`;
 
-            const posMins = Math.floor((progress.position || 0) / 60);
+            const totalSecs = Math.max(0, Math.floor(progress.position || 0));
+            const posHrs = Math.floor(totalSecs / 3600);
+            const posMinsPart = Math.floor((totalSecs % 3600) / 60);
+            const posSecsPart = totalSecs % 60;
+            const posFormatted =
+              posHrs > 0
+                ? `${posHrs}:${posMinsPart.toString().padStart(2, "0")}:${posSecsPart.toString().padStart(2, "0")}`
+                : `${posMinsPart}:${posSecsPart.toString().padStart(2, "0")}`;
             const durMins = Math.floor((progress.duration || (item.runtime ? item.runtime * 60 : 3600)) / 60);
 
             return (
@@ -124,20 +131,21 @@ export default function ContinueWatchingPage() {
                     )}
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
                       <Clock className="w-3 h-3 text-muted-foreground" />
-                      <span>{posMins}m / {durMins}m</span>
+                      <span className="font-mono text-zinc-300">{posFormatted}</span>
+                      <span>/ {durMins}m</span>
                       <span>•</span>
                       <span>{Math.round(progress.percentage)}% watched</span>
                     </div>
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+                  <div className="flex items-center gap-2 pt-2 border-t border-white/5">
                     <Link
                       href={resumeUrl}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-white text-black font-bold text-xs flex items-center justify-center gap-1.5 shadow-md hover:bg-white/90 transition-all"
+                      className="flex-1 py-2 px-3 bg-[#F4F4F5] hover:bg-white text-[#08080B] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(244,244,245,0.18)] transition-all chamfer-cta"
                     >
-                      <Play className="w-3.5 h-3.5 fill-black" />
-                      <span>Resume</span>
+                      <Play className="w-3.5 h-3.5 fill-[#08080B]" />
+                      <span>Resume · {posFormatted}</span>
                     </Link>
                     <Link
                       href={detailHref}
