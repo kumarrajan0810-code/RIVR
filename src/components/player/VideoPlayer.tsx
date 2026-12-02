@@ -4,7 +4,8 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize,
   PictureInPicture2, SkipForward, SkipBack,
-  ArrowLeft, Settings, Subtitles, Loader2, ListVideo, X,
+  Subtitles, Loader2, ListVideo, X,
+  Server, ChevronDown, Check, ChevronLeft,
 } from "lucide-react";
 import { cn, formatRuntime } from "@/lib/utils";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -63,6 +64,7 @@ export function VideoPlayer({
   const containerRef = useRef<HTMLDivElement>(null);
   const controlsTimerRef = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const sourceMenuRef = useRef<HTMLDivElement>(null);
 
   const {
     isPlaying, currentTime, duration, volume, isMuted,
@@ -77,6 +79,24 @@ export function VideoPlayer({
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState(0);
   const [showResumeBanner, setShowResumeBanner] = useState(Boolean(startAt && startAt > 0));
+
+  useEffect(() => {
+    if (!showSourceMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (sourceMenuRef.current && !sourceMenuRef.current.contains(e.target as Node)) {
+        setShowSourceMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowSourceMenu(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showSourceMenu]);
 
   useEffect(() => {
     if (startAt && startAt > 0) {
@@ -397,56 +417,58 @@ export function VideoPlayer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#161616] flex-shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] bg-[#111116] flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-white">
-              <ListVideo className="w-4 h-4 text-white" />
+            <div className="w-8 h-8 rounded-lg bg-[#2C2C32] border border-white/[0.1] flex items-center justify-center text-[#E2B788]">
+              <ListVideo className="w-4 h-4" />
             </div>
             <div>
               <h3 className="text-sm md:text-base font-bold text-white leading-tight">Episodes</h3>
-              <p className="text-[11px] text-white/50">{episodes.length} episodes in this season</p>
+              <p className="text-[11px] text-zinc-400">{episodes.length} episodes in this season</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setShowEpisodesDrawer(false)}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] flex items-center justify-center text-zinc-300 hover:text-white transition-colors cursor-pointer"
             title="Close (Esc)"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Season Selector Tabs */}
         {seasons && seasons.length > 1 && (
-          <div className="px-4 py-2.5 border-b border-white/10 bg-[#141414] overflow-x-auto flex items-center gap-2 flex-shrink-0 scrollbar-none">
-            {seasons.map((s) => {
-              const isSelected = activeSeason === s.seasonNumber;
-              return (
-                <button
-                  key={s.id || s.seasonNumber}
-                  type="button"
-                  onClick={() => onSelectSeason?.(s.seasonNumber)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer",
-                    isSelected
-                      ? "bg-white text-black font-bold shadow-md shadow-white/10"
-                      : "bg-white/10 hover:bg-white/20 text-white/80 hover:text-white"
-                  )}
-                >
-                  {s.title || `Season ${s.seasonNumber}`}
-                </button>
-              );
-            })}
+          <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#0D0D12] overflow-x-auto no-scrollbar flex-shrink-0">
+            <div className="inline-flex items-center gap-1 bg-[#111116]/90 border border-white/[0.1] px-2 py-1 chamfer-dock">
+              {seasons.map((s) => {
+                const isSelected = activeSeason === s.seasonNumber;
+                return (
+                  <button
+                    key={s.id || s.seasonNumber}
+                    type="button"
+                    onClick={() => onSelectSeason?.(s.seasonNumber)}
+                    className={cn(
+                      "px-3 py-1 rounded-lg text-xs font-semibold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer",
+                      isSelected
+                        ? "bg-[#2C2C32] text-white shadow-sm"
+                        : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                    )}
+                  >
+                    {s.title || `Season ${s.seasonNumber}`}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {/* Up Next Quick Card */}
         {hasNextEpisode && onNextEpisode && (
-          <div className="p-4 border-b border-white/10 bg-white/[0.04] flex-shrink-0">
+          <div className="p-4 border-b border-white/[0.08] bg-white/[0.03] flex-shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="text-[10px] font-bold text-white/70 uppercase tracking-wider">Up Next</span>
+                <span className="text-[10px] font-bold text-[#E2B788] uppercase tracking-wider">Up Next</span>
                 <p className="text-xs text-white font-medium truncate mt-0.5">
                   {nextEpisodeLabel || "Next Episode"}
                 </p>
@@ -457,9 +479,9 @@ export function VideoPlayer({
                   onNextEpisode();
                   setShowEpisodesDrawer(false);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-white/90 text-black text-xs font-bold flex items-center gap-1.5 transition-all flex-shrink-0 cursor-pointer shadow-md active:scale-95"
+                className="px-3.5 py-2 bg-[#F4F4F5] hover:bg-white text-[#08080B] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all flex-shrink-0 cursor-pointer shadow-[0_0_20px_rgba(244,244,245,0.2)] active:scale-95 chamfer-cta"
               >
-                <Play className="w-3.5 h-3.5 fill-black" />
+                <Play className="w-3.5 h-3.5 fill-[#08080B]" />
                 <span>Play Next</span>
               </button>
             </div>
@@ -567,6 +589,166 @@ export function VideoPlayer({
     </div>
   );
 
+  const renderTopControlsDock = () => {
+    if (!stream) return null;
+    const hasEpisodeNav = episodes.length > 0;
+    const hasSources = availableStreams.length > 1;
+
+    return (
+      <div
+        ref={sourceMenuRef}
+        className="relative flex items-center gap-2 flex-shrink-0"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="inline-flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.12] px-2 py-1 shadow-[0_14px_40px_rgba(0,0,0,0.8)] chamfer-dock">
+          {hasEpisodeNav && hasNextEpisode && onNextEpisode && (
+            <button
+              type="button"
+              onClick={onNextEpisode}
+              className="px-3.5 py-1.5 bg-[#F4F4F5] hover:bg-white text-[#08080B] text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-[0_0_20px_rgba(244,244,245,0.2)] active:scale-95 chamfer-cta"
+              title={
+                nextEpisodeLabel
+                  ? `Next: ${nextEpisodeLabel} (Shift+N)`
+                  : "Next Episode (Shift+N)"
+              }
+            >
+              <SkipForward className="w-3.5 h-3.5 fill-[#08080B]" />
+              <span className="hidden sm:inline">Next Ep</span>
+              <span className="sm:hidden">Next</span>
+            </button>
+          )}
+
+          {hasEpisodeNav && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowSourceMenu(false);
+                setShowEpisodesDrawer((prev) => !prev);
+              }}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5",
+                showEpisodesDrawer
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.05]"
+              )}
+              title="Browse Episodes (E)"
+            >
+              <ListVideo className="w-3.5 h-3.5 text-current" />
+              <span className="hidden sm:inline">Episodes</span>
+            </button>
+          )}
+
+          {hasSources && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowEpisodesDrawer(false);
+                setShowSourceMenu((prev) => !prev);
+              }}
+              aria-expanded={showSourceMenu}
+              className={cn(
+                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-2",
+                showSourceMenu
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.05]"
+              )}
+              title="Switch playback source"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E2B788] flex-shrink-0" />
+              <Server className="w-3.5 h-3.5 hidden sm:block text-current" />
+              <span className="uppercase tracking-wider text-[11px] font-bold text-white">
+                {stream.provider}
+              </span>
+              <ChevronDown
+                className={cn(
+                  "w-3.5 h-3.5 transition-transform duration-200",
+                  showSourceMenu && "rotate-180 text-white"
+                )}
+              />
+            </button>
+          )}
+
+          {(hasEpisodeNav || hasSources) && (
+            <span aria-hidden="true" className="w-[1px] h-4 bg-white/[0.12] mx-0.5" />
+          )}
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="w-8 h-8 rounded-lg text-[#9A9AA6] hover:text-white hover:bg-white/[0.08] transition-all cursor-pointer flex items-center justify-center"
+            title={isFullscreen ? "Exit Fullscreen (f)" : "Fullscreen (f)"}
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? (
+              <Minimize className="w-4 h-4" />
+            ) : (
+              <Maximize className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+
+        {/* Modern Elevated Source Selector Popover */}
+        {showSourceMenu && hasSources && (
+          <div className="absolute right-0 top-full mt-2.5 w-72 max-h-80 overflow-y-auto rounded-xl bg-[#121218]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-2 z-50">
+            <div className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b border-white/[0.08]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Playback Sources
+              </span>
+              <span className="text-[10px] font-mono text-[#E2B788]">
+                {availableStreams.length} available
+              </span>
+            </div>
+            <div className="space-y-1">
+              {availableStreams.map((s) => {
+                const isSelected = s.id === stream.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectStream?.(s);
+                      setShowSourceMenu(false);
+                    }}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-lg text-xs transition-all flex items-center justify-between gap-2 cursor-pointer border",
+                      isSelected
+                        ? "bg-[#2C2C32] border-white/15 text-white font-semibold shadow-sm"
+                        : "border-transparent text-zinc-300 hover:text-white hover:bg-white/[0.06]"
+                    )}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={cn(
+                          "w-4 h-4 rounded-full flex items-center justify-center shrink-0",
+                          isSelected
+                            ? "bg-[#E2B788]/20 text-[#E2B788]"
+                            : "bg-white/[0.06] text-transparent"
+                        )}
+                      >
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                      <span className="truncate">{s.title}</span>
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[10px] px-1.5 py-0.5 rounded uppercase font-mono font-bold shrink-0",
+                        isSelected
+                          ? "bg-white/[0.12] text-[#E2B788]"
+                          : "bg-white/[0.05] text-zinc-400"
+                      )}
+                    >
+                      {s.provider}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   if (!stream) {
     return (
       <div className="w-full h-screen bg-player-bg flex items-center justify-center text-foreground">
@@ -593,109 +775,30 @@ export function VideoPlayer({
     return (
       <div ref={containerRef} className="relative w-full h-screen bg-player-bg flex flex-col overflow-hidden">
         {/* Floating Top Nav Bar */}
-        <div className="player-top-gradient absolute top-0 left-0 right-0 z-30 px-4 md:px-6 pt-3 pb-8 pointer-events-auto flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0 mr-2">
+        <div className="player-top-gradient absolute top-0 left-0 right-0 z-30 px-4 sm:px-6 pt-4 pb-10 pointer-events-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
+              type="button"
               onClick={onBack}
-              className="p-2 rounded-lg bg-black/60 hover:bg-black/90 border border-white/10 backdrop-blur-md text-white transition-all cursor-pointer shadow-lg active:scale-95 flex-shrink-0"
+              className="w-10 h-10 rounded-full bg-[#111116]/85 hover:bg-[#1C1C24] border border-white/[0.12] hover:border-[#E2B788]/50 backdrop-blur-xl text-white transition-all cursor-pointer shadow-lg active:scale-95 flex items-center justify-center flex-shrink-0"
               title="Back"
+              aria-label="Back"
             >
-              <ArrowLeft className="w-5 h-5 text-white" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
-            <div className="flex-1 min-w-0">
-              {title && <h2 className="text-sm md:text-base font-semibold text-white drop-shadow truncate">{title}</h2>}
-              {subtitle && <p className="text-xs text-white/70 truncate">{subtitle}</p>}
+            <div className="min-w-0">
+              {title && (
+                <h2 className="text-sm sm:text-base font-bold text-white drop-shadow truncate">
+                  {title}
+                </h2>
+              )}
+              {subtitle && (
+                <p className="text-xs text-zinc-400 truncate">{subtitle}</p>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* In-player Episode Navigation Buttons */}
-            {episodes.length > 0 && (
-              <>
-                {hasNextEpisode && onNextEpisode && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNextEpisode();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-white/90 text-black text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-lg active:scale-95"
-                    title={nextEpisodeLabel ? `Next: ${nextEpisodeLabel} (Shift+N)` : "Next Episode (Shift+N)"}
-                  >
-                    <SkipForward className="w-3.5 h-3.5 fill-black" />
-                    <span className="hidden sm:inline">Next Ep</span>
-                    <span className="sm:hidden">Next</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowEpisodesDrawer((prev) => !prev);
-                  }}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg border backdrop-blur-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 shadow-lg",
-                    showEpisodesDrawer
-                      ? "bg-white text-black border-white font-bold"
-                      : "bg-black/60 hover:bg-black/90 border-white/15 text-white"
-                  )}
-                  title="Browse Episodes (E)"
-                >
-                  <ListVideo className={cn("w-3.5 h-3.5", showEpisodesDrawer ? "text-black" : "text-white")} />
-                  <span>Episodes</span>
-                </button>
-              </>
-            )}
-
-            {availableStreams.length > 1 && (
-              <div className="relative">
-                <button
-                  onClick={() => setShowSourceMenu(!showSourceMenu)}
-                  className="px-3 py-1.5 rounded-lg bg-black/60 hover:bg-black/90 border border-white/10 backdrop-blur-md text-white text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 shadow-lg"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Source: {stream.provider.toUpperCase()}</span>
-                </button>
-
-                {showSourceMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-60 max-h-72 overflow-y-auto bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
-                    <p className="text-[11px] font-semibold text-muted-foreground px-2 py-1">Available Sources</p>
-                    {availableStreams.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          onSelectStream?.(s);
-                          setShowSourceMenu(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-2.5 py-2 rounded-lg text-xs transition-colors flex items-center justify-between",
-                          s.id === stream.id ? "bg-white text-black font-bold" : "text-[#B3B3B2] hover:text-white hover:bg-white/10"
-                        )}
-                      >
-                        <span className="truncate">{s.title}</span>
-                        <span className="text-[10px] opacity-75 ml-2 uppercase font-semibold">{s.provider}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Dedicated Fullscreen Toggle Button */}
-            <button
-              onClick={toggleFullscreen}
-              className="p-2 rounded-lg bg-black/60 hover:bg-black/90 border border-white/10 backdrop-blur-md text-white transition-all cursor-pointer shadow-lg active:scale-95 flex items-center justify-center"
-              title={isFullscreen ? "Exit Fullscreen (f)" : "Fullscreen (f)"}
-              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            >
-              {isFullscreen ? (
-                <Minimize className="w-4 h-4 text-white" />
-              ) : (
-                <Maximize className="w-4 h-4 text-white" />
-              )}
-            </button>
-          </div>
+          {renderTopControlsDock()}
         </div>
 
         {/* Iframe player with full fullscreen permissions */}
@@ -765,88 +868,34 @@ export function VideoPlayer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <div className="player-top-gradient absolute top-0 left-0 right-0 px-4 md:px-6 pt-4 pb-12 pointer-events-auto">
-          <div className="flex items-center gap-3">
-            <button onClick={(e) => { e.stopPropagation(); onBack?.(); }} className="p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer">
-              <ArrowLeft className="w-5 h-5 text-white" />
-            </button>
-            <div className="flex-1 min-w-0">
-              {title && <h2 className="text-base md:text-lg font-semibold text-white truncate">{title}</h2>}
-              {subtitle && <p className="text-xs text-white/70 truncate">{subtitle}</p>}
-            </div>
-
-            {/* In-player Episode Navigation Buttons */}
-            {episodes.length > 0 && (
-              <>
-                {hasNextEpisode && onNextEpisode && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNextEpisode();
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-white/90 text-black text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-lg active:scale-95"
-                    title={nextEpisodeLabel ? `Next: ${nextEpisodeLabel} (Shift+N)` : "Next Episode (Shift+N)"}
-                  >
-                    <SkipForward className="w-3.5 h-3.5 fill-black" />
-                    <span className="hidden sm:inline">Next Ep</span>
-                    <span className="sm:hidden">Next</span>
-                  </button>
+        <div className="player-top-gradient absolute top-0 left-0 right-0 px-4 sm:px-6 pt-4 pb-12 pointer-events-auto">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBack?.();
+                }}
+                className="w-10 h-10 rounded-full bg-[#111116]/85 hover:bg-[#1C1C24] border border-white/[0.12] hover:border-[#E2B788]/50 backdrop-blur-xl text-white transition-all cursor-pointer shadow-lg active:scale-95 flex items-center justify-center flex-shrink-0"
+                title="Back"
+                aria-label="Back"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                {title && (
+                  <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                    {title}
+                  </h2>
                 )}
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowEpisodesDrawer((prev) => !prev);
-                  }}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg border backdrop-blur-md text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 shadow-lg",
-                    showEpisodesDrawer
-                      ? "bg-white text-black border-white font-bold"
-                      : "bg-black/60 hover:bg-black/90 border-white/15 text-white"
-                  )}
-                  title="Browse Episodes (E)"
-                >
-                  <ListVideo className={cn("w-3.5 h-3.5", showEpisodesDrawer ? "text-black" : "text-white")} />
-                  <span>Episodes</span>
-                </button>
-              </>
-            )}
-
-            {availableStreams.length > 1 && (
-              <div className="relative">
-                <button
-                  onClick={() => setShowSourceMenu(!showSourceMenu)}
-                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors flex items-center gap-1.5"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Source: {stream.provider.toUpperCase()}</span>
-                </button>
-
-                {showSourceMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-60 max-h-72 overflow-y-auto bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
-                    <p className="text-[11px] font-semibold text-muted-foreground px-2 py-1">Available Sources</p>
-                    {availableStreams.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          onSelectStream?.(s);
-                          setShowSourceMenu(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-2.5 py-2 rounded-lg text-xs transition-colors flex items-center justify-between",
-                          s.id === stream.id ? "bg-white text-black font-bold" : "text-[#B3B3B2] hover:text-white hover:bg-white/10"
-                        )}
-                      >
-                        <span className="truncate">{s.title}</span>
-                        <span className="text-[10px] opacity-75 ml-2 uppercase font-semibold">{s.provider}</span>
-                      </button>
-                    ))}
-                  </div>
+                {subtitle && (
+                  <p className="text-xs text-zinc-400 truncate">{subtitle}</p>
                 )}
               </div>
-            )}
+            </div>
+
+            {renderTopControlsDock()}
           </div>
         </div>
 
