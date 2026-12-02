@@ -319,13 +319,13 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     async function loadStreams() {
       const results = await Promise.allSettled([
         debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
-        videasyProvider.getStreams(id, episodeId),
-        vidkingProvider.getStreams(id, episodeId),
         vidyProvider.getStreams(id, episodeId),
         vidRiftProvider.getStreams(id, episodeId),
         atlanticProvider.getStreams(id, episodeId),
-        ...discoveredEmbedProviders.map((provider) => provider.getStreams(id, episodeId)),
+        vidkingProvider.getStreams(id, episodeId),
         vidlinkProvider.getStreams(id, episodeId),
+        videasyProvider.getStreams(id, episodeId),
+        ...discoveredEmbedProviders.map((provider) => provider.getStreams(id, episodeId)),
         cineProProvider.getStreams(id, episodeId),
         autoEmbedProvider.getStreams(id, episodeId),
       ]);
