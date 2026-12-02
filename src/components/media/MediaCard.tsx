@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Play, Star } from "lucide-react";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { MediaPosterFallback } from "@/components/media/MediaPosterFallback";
 import { cn } from "@/lib/utils";
 import type { MediaItem, WatchProgress } from "@/providers/core/types";
 import { MediaType } from "@/providers/core/types";
@@ -41,8 +42,8 @@ export function MediaCard({
   className,
 }: MediaCardProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const rawSrc = item.poster || "/placeholder-poster.svg";
-  const imgSrc = rawSrc === failedSrc ? "/placeholder-poster.svg" : rawSrc;
+  const rawSrc = item.poster || "";
+  const hasValidPoster = Boolean(rawSrc && rawSrc !== failedSrc);
 
   const detailHref =
     item.type === MediaType.MOVIE
@@ -96,9 +97,9 @@ export function MediaCard({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-20 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent skew-x-12"
             />
-            {imgSrc ? (
+            {hasValidPoster ? (
               <Image
-                src={imgSrc}
+                src={rawSrc}
                 alt={item.title}
                 fill
                 onError={() => setFailedSrc(rawSrc)}
@@ -106,9 +107,12 @@ export function MediaCard({
                 sizes="(max-width: 768px) 165px, 196px"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted">
-                <Play className="w-8 h-8" />
-              </div>
+              <MediaPosterFallback
+                title={item.title}
+                type={item.type}
+                year={item.year}
+                genre={item.genres[0]?.name}
+              />
             )}
 
             {/* Vertical Ghost Year Watermark along Right Edge */}

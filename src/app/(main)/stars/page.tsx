@@ -4,6 +4,7 @@ import { useState, useEffect, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Search, Film, Star, Sparkles, Loader2, User } from "lucide-react";
+import { LoadMoreButton } from "@/components/ui/LoadMoreButton";
 import { cn } from "@/lib/utils";
 import type { StarPerson } from "@/lib/stars";
 
@@ -11,57 +12,89 @@ export default function StarsPage() {
   const [stars, setStars] = useState<StarPerson[]>([]);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "actor" | "director">("all");
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isSearching, startTransition] = useTransition();
 
-  // Load initial stars
+  // Search effect (including empty initial state) with debounce for live TMDB query
   useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch("/api/media/stars");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.stars) setStars(data.stars);
-        }
-      } catch (err) {
-        console.error("Failed to load stars:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
-  }, []);
+    let active = true;
 
-  // Search effect with debounce for live TMDB query
-  useEffect(() => {
     if (!search.trim()) {
-      // Reload default stars
-      fetch("/api/media/stars")
+      fetch("/api/media/stars?page=1")
         .then((r) => r.json())
         .then((data) => {
+          if (!active) return;
           if (data.stars) setStars(data.stars);
+          setPage(1);
+          setHasMore(Boolean(data.hasMore));
         })
-        .catch(console.error);
-      return;
+        .catch(console.error)
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
     }
 
     const timer = setTimeout(() => {
       startTransition(async () => {
         try {
-          const res = await fetch(`/api/media/stars?q=${encodeURIComponent(search.trim())}`);
-          if (res.ok) {
+          const res = await fetch(
+            `/api/media/stars?q=${encodeURIComponent(search.trim())}&page=1`
+          );
+          if (res.ok && active) {
             const data = await res.json();
             if (data.stars) setStars(data.stars);
+            setPage(1);
+            setHasMore(Boolean(data.hasMore));
           }
         } catch (err) {
           console.error("Failed to search stars:", err);
+        } finally {
+          if (active) setLoading(false);
         }
       });
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [search]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const qParam = search.trim()
+        ? `&q=${encodeURIComponent(search.trim())}`
+        : "";
+      const res = await fetch(`/api/media/stars?page=${nextPage}${qParam}`);
+      if (res.ok) {
+        const data = await res.json();
+        const nextStars: StarPerson[] = data.stars || [];
+        let added = 0;
+        setStars((prev) => {
+          const seen = new Set(prev.map((s) => s.id));
+          const unique = nextStars.filter((s) => !seen.has(s.id));
+          added = unique.length;
+          return [...prev, ...unique];
+        });
+        setPage(nextPage);
+        setHasMore(Boolean(data.hasMore) && added > 0);
+      }
+    } catch (err) {
+      console.error("Failed to load more stars:", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const filtered = stars.filter((s) => {
     if (filterType === "all") return true;
@@ -211,6 +244,10 @@ export default function StarsPage() {
               </Link>
             ))}
       </div>
+
+      {!loading && filtered.length > 0 && hasMore && (
+        <LoadMoreButton onClick={handleLoadMore} loading={loadingMore} />
+      )}
 
       {!loading && filtered.length === 0 && (
         <div className="py-16 text-center">

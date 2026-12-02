@@ -71,6 +71,10 @@ export class TMDBProvider extends BaseMediaProvider {
   ];
 
   async search(query: string, options?: SearchOptions): Promise<SearchResult> {
+    if (options?.type === MediaType.ANIME) {
+      return { items: [], total: 0, page: 1, totalPages: 0 };
+    }
+
     const page = options?.page || 1;
     const year = options?.year;
     const genre = options?.genre?.toLowerCase().trim();
@@ -182,6 +186,7 @@ export class TMDBProvider extends BaseMediaProvider {
   }
 
   async getTrending(type?: MediaType): Promise<MediaItem[]> {
+    if (type === MediaType.ANIME) return [];
     if (type === MediaType.MOVIE) {
       return tmdbClient.getTrendingMovies();
     }
@@ -196,6 +201,7 @@ export class TMDBProvider extends BaseMediaProvider {
   }
 
   async getPopular(type?: MediaType): Promise<MediaItem[]> {
+    if (type === MediaType.ANIME) return [];
     if (type === MediaType.MOVIE) {
       return tmdbClient.getPopularMovies();
     }

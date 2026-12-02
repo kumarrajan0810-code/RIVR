@@ -8,23 +8,10 @@ import {
   MOCK_SERIES,
 } from "@/providers/mock/data";
 import { NETWORK_EXCLUSIVE_CATALOG } from "@/providers/mock/networkCatalog";
+import { sortMediaItems, type CatalogSort } from "@/lib/mediaFilters";
 import { MediaType, type MediaItem } from "@/providers/core/types";
 
-type CatalogSort = "popularity" | "rating" | "newest" | "title";
-
-function sortMediaItems(items: MediaItem[], sort: CatalogSort): MediaItem[] {
-  const copy = [...items];
-  if (sort === "rating") {
-    return copy.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-  }
-  if (sort === "newest") {
-    return copy.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-  }
-  if (sort === "title") {
-    return copy.sort((a, b) => a.title.localeCompare(b.title));
-  }
-  return copy.sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
-}
+const OFFLINE_PAGE_SIZE = 21;
 
 function mapGenreNamesToTmdbIds(names: string[]): string[] {
   const ids: string[] = [];
@@ -100,6 +87,7 @@ export async function GET(request: NextRequest) {
   const yearsParam = searchParams.get("years") || "";
   const countriesParam = searchParams.get("countries") || "";
   const sortParam = (searchParams.get("sort") || "popularity") as CatalogSort;
+  const pageParam = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
 
   const genres = genresParam
     .split(",")
@@ -116,17 +104,15 @@ export async function GET(request: NextRequest) {
 
   if (typeParam === "anime") {
     try {
-      const hasFilters = genres.length > 0 || years.length > 0;
-      const animePromise = hasFilters
-        ? mediaAggregator
-            .search("", {
-              type: MediaType.ANIME,
-              genre: genres[0],
-              year: years[0],
-              limit: 36,
-            })
-            .then((r) => r.items)
-        : mediaAggregator.getPopular(MediaType.ANIME);
+      const animePromise = mediaAggregator
+        .search("", {
+          type: MediaType.ANIME,
+          genre: genres[0],
+          year: years[0],
+          page: pageParam,
+          limit: 24,
+        })
+        .then((r) => r.items.filter((item) => item.type === MediaType.ANIME));
 
       const timeout = new Promise<MediaItem[]>((resolve) =>
         setTimeout(() => resolve([]), 4500)
@@ -145,19 +131,35 @@ export async function GET(request: NextRequest) {
           filtered = filtered.filter((item) => item.year && ySet.has(item.year));
         }
         if (filtered.length > 0) {
-          return NextResponse.json({ items: sortMediaItems(filtered, sortParam) });
+          return NextResponse.json({
+            items: sortMediaItems(filtered, sortParam),
+            page: pageParam,
+            hasMore: liveItems.length >= 18 && pageParam < 15,
+          });
         }
       }
     } catch (err) {
       console.error("Anime discover failed:", err);
     }
 
+    const offlineAnime = filterFallbackItems(
+      MOCK_ANIME.filter((i) => i.type === MediaType.ANIME),
+      genres,
+      years,
+      countries,
+      sortParam
+    );
+    const start = (pageParam - 1) * OFFLINE_PAGE_SIZE;
+    const sliced = offlineAnime.slice(start, start + OFFLINE_PAGE_SIZE);
     return NextResponse.json({
-      items: filterFallbackItems(MOCK_ANIME, genres, years, countries, sortParam),
+      items: sliced,
+      page: pageParam,
+      hasMore: start + OFFLINE_PAGE_SIZE < offlineAnime.length,
     });
   }
 
   const tmdbType: "movie" | "tv" = typeParam === "series" || typeParam === "tv" ? "tv" : "movie";
+  const strictMediaType = tmdbType === "movie" ? MediaType.MOVIE : MediaType.SERIES;
 
   try {
     if (tmdbClient.hasApiKey()) {
@@ -168,14 +170,19 @@ export async function GET(request: NextRequest) {
         years,
         countries,
         sort: sortParam,
-        page: 1,
+        page: pageParam,
       });
       const timeout = new Promise<MediaItem[]>((resolve) =>
         setTimeout(() => resolve([]), 4500)
       );
       const liveItems = await Promise.race([discoverPromise, timeout]);
-      if (liveItems.length > 0) {
-        return NextResponse.json({ items: liveItems });
+      const typedLive = liveItems.filter((item) => item.type === strictMediaType);
+      if (typedLive.length > 0) {
+        return NextResponse.json({
+          items: typedLive,
+          page: pageParam,
+          hasMore: typedLive.length >= 18 && pageParam < 15,
+        });
       }
     }
   } catch (err) {
@@ -186,16 +193,28 @@ export async function GET(request: NextRequest) {
   const basePool = tmdbType === "movie" ? MOCK_MOVIES : MOCK_SERIES;
   const extraPool = Object.values(NETWORK_EXCLUSIVE_CATALOG)
     .flat()
-    .filter((i) =>
-      tmdbType === "movie"
-        ? i.type === MediaType.MOVIE
-        : i.type === MediaType.SERIES
-    );
-  const combinedPool = [...basePool, ...extraPool].filter(
-    (item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx
-  );
+    .filter((i) => i.type === strictMediaType);
+  const seenKeys = new Set<string>();
+  const combinedPool = [...basePool, ...extraPool].filter((item) => {
+    if (item.type !== strictMediaType) return false;
+    const dedupKey = `${item.type}::${item.externalIds?.tmdbId ?? item.title.toLowerCase()}::${item.year ?? ""}`;
+    if (seenKeys.has(dedupKey)) return false;
+    seenKeys.add(dedupKey);
+    return true;
+  });
 
+  const offlineItems = filterFallbackItems(
+    combinedPool,
+    genres,
+    years,
+    countries,
+    sortParam
+  );
+  const start = (pageParam - 1) * OFFLINE_PAGE_SIZE;
+  const sliced = offlineItems.slice(start, start + OFFLINE_PAGE_SIZE);
   return NextResponse.json({
-    items: filterFallbackItems(combinedPool, genres, years, countries, sortParam),
+    items: sliced,
+    page: pageParam,
+    hasMore: start + OFFLINE_PAGE_SIZE < offlineItems.length,
   });
 }

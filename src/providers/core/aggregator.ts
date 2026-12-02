@@ -31,8 +31,11 @@ export class MediaAggregator {
       }
     }
 
-    // Deduplicate by external IDs
-    const deduped = this.deduplicateItems(allItems);
+    // Deduplicate by external IDs and enforce requested media type strictly
+    let deduped = this.deduplicateItems(allItems);
+    if (options?.type) {
+      deduped = deduped.filter((item) => item.type === options.type);
+    }
 
     return {
       items: deduped,
@@ -110,7 +113,8 @@ export class MediaAggregator {
         allItems.push(...result.value);
       }
     }
-    return this.deduplicateItems(allItems);
+    const deduped = this.deduplicateItems(allItems);
+    return type ? deduped.filter((item) => item.type === type) : deduped;
   }
 
   async getPopular(type?: MediaType): Promise<MediaItem[]> {
@@ -125,7 +129,8 @@ export class MediaAggregator {
         allItems.push(...result.value);
       }
     }
-    return this.deduplicateItems(allItems);
+    const deduped = this.deduplicateItems(allItems);
+    return type ? deduped.filter((item) => item.type === type) : deduped;
   }
 
   async getRecommendations(mediaId: string): Promise<MediaItem[]> {

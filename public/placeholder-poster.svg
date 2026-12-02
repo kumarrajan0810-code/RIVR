@@ -1,13 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 750" width="500" height="750">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#141414" />
-      <stop offset="100%" stop-color="#1f1f1f" />
+    <radialGradient id="noirGlow" cx="78%" cy="18%" r="65%">
+      <stop offset="0%" stop-color="#E2B788" stop-opacity="0.16" />
+      <stop offset="55%" stop-color="#111118" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#07070B" />
+    </radialGradient>
+    <linearGradient id="beam" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E2B788" stop-opacity="0" />
+      <stop offset="50%" stop-color="#E2B788" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#E2B788" stop-opacity="0" />
     </linearGradient>
   </defs>
-  <rect width="500" height="750" fill="url(#grad)" />
-  <circle cx="250" cy="340" r="48" fill="#292929" />
-  <polygon points="242,320 268,340 242,360" fill="#00DF81" />
-  <text x="250" y="430" fill="#666666" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="600" text-anchor="middle" letter-spacing="1">REVARA</text>
+  <rect width="500" height="750" fill="#08080D" />
+  <rect width="500" height="750" fill="url(#noirGlow)" />
+  <polygon points="150,0 290,0 410,750 270,750" fill="url(#beam)" />
+  <path d="M36 62 L36 36 L62 36" fill="none" stroke="#E2B788" stroke-opacity="0.35" stroke-width="2" />
+  <path d="M438 714 L464 714 L464 688" fill="none" stroke="#E2B788" stroke-opacity="0.35" stroke-width="2" />
+  <circle cx="250" cy="340" r="64" fill="#0D0D14" stroke="#E2B788" stroke-opacity="0.28" stroke-width="1.5" />
+  <circle cx="250" cy="340" r="46" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="4 4" />
+  <polygon points="241,323 269,340 241,357" fill="#E2B788" fill-opacity="0.88" />
+  <line x1="214" y1="432" x2="286" y2="432" stroke="#E2B788" stroke-opacity="0.45" stroke-width="1.5" />
 </svg>
-
