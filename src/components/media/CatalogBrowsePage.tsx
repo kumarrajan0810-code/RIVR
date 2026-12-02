@@ -108,15 +108,14 @@ export function CatalogBrowsePage({
       if (res.ok) {
         const data = await res.json();
         const nextItems: MediaItem[] = data.items || [];
-        let addedCount = 0;
+        const currentIds = new Set(items.map((p) => p.id));
+        const uniqueNew = nextItems.filter((item) => !currentIds.has(item.id));
         setItems((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const uniqueNew = nextItems.filter((item) => !existingIds.has(item.id));
-          addedCount = uniqueNew.length;
-          return [...prev, ...uniqueNew];
+          const prevIds = new Set(prev.map((p) => p.id));
+          return [...prev, ...nextItems.filter((item) => !prevIds.has(item.id))];
         });
         setPage(nextPage);
-        setHasMore(Boolean(data.hasMore) && addedCount > 0);
+        setHasMore(Boolean(data.hasMore) && uniqueNew.length > 0);
       }
     } catch (err) {
       console.error(`Failed to load more ${discoverType}:`, err);

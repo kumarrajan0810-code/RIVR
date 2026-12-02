@@ -79,15 +79,14 @@ export default function StarsPage() {
       if (res.ok) {
         const data = await res.json();
         const nextStars: StarPerson[] = data.stars || [];
-        let added = 0;
+        const currentIds = new Set(stars.map((s) => s.id));
+        const uniqueNew = nextStars.filter((s) => !currentIds.has(s.id));
         setStars((prev) => {
-          const seen = new Set(prev.map((s) => s.id));
-          const unique = nextStars.filter((s) => !seen.has(s.id));
-          added = unique.length;
-          return [...prev, ...unique];
+          const prevIds = new Set(prev.map((s) => s.id));
+          return [...prev, ...nextStars.filter((s) => !prevIds.has(s.id))];
         });
         setPage(nextPage);
-        setHasMore(Boolean(data.hasMore) && added > 0);
+        setHasMore(Boolean(data.hasMore) && uniqueNew.length > 0);
       }
     } catch (err) {
       console.error("Failed to load more stars:", err);
