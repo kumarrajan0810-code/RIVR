@@ -139,7 +139,7 @@ export default function NetworkCatalogPage() {
               <span>Back to Home</span>
             </Link>
 
-            <div className="flex items-center gap-1 bg-[#121215]/95 border border-white/[0.08] p-1 rounded-2xl overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock overflow-x-auto no-scrollbar">
               {STREAMING_NETWORKS.map((net) => {
                 const active = net.id === network.id;
                 return (
@@ -148,10 +148,10 @@ export default function NetworkCatalogPage() {
                     href={`/networks/${net.id}`}
                     title={net.name}
                     className={cn(
-                      "px-3 py-1.5 rounded-xl flex items-center justify-center transition-all shrink-0",
+                      "px-3 py-1.5 rounded-lg flex items-center justify-center transition-all shrink-0",
                       active
                         ? "bg-[#2C2C32] shadow-sm opacity-100"
-                        : "opacity-60 hover:opacity-100 hover:bg-white/[0.05]"
+                        : "opacity-60 hover:opacity-100 hover:bg-white/[0.04]"
                     )}
                   >
                     <Image
@@ -187,7 +187,7 @@ export default function NetworkCatalogPage() {
             </div>
 
             {/* Type Filter Tabs */}
-            <div className="flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] backdrop-blur-md self-start md:self-auto">
+            <div className="flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock self-start md:self-auto">
               {(
                 [
                   { id: "all", label: "All Titles", icon: Sparkles },
@@ -203,10 +203,10 @@ export default function NetworkCatalogPage() {
                     type="button"
                     onClick={() => setTypeFilter(tab.id)}
                     className={cn(
-                      "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer",
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer",
                       isActive
-                        ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                        : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                        ? "bg-[#2C2C32] text-white shadow-sm"
+                        : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
                     )}
                   >
                     <Icon className="w-3.5 h-3.5" />

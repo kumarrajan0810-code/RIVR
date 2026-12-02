@@ -96,9 +96,9 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
       <div className="hero-gradient absolute inset-0 pointer-events-none" />
       <div className="hero-gradient-bottom absolute inset-0 pointer-events-none" />
 
-      {/* Left Minimal Slide Rail */}
+      {/* Right Minimal Slide Rail */}
       {items.length > 1 && (
-        <div className="hidden md:flex flex-col items-center gap-2 absolute left-4 lg:left-7 top-1/2 -translate-y-1/2 z-20 select-none">
+        <div className="hidden md:flex flex-col items-center gap-2 absolute right-4 sm:right-6 lg:right-10 top-1/2 -translate-y-1/2 z-20 select-none">
           {items.map((_, idx) => (
             <button
               key={idx}
@@ -231,7 +231,7 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
 
       {/* Discreet Bottom-Right Slide Switcher Arrows (keeps full backdrop completely open) */}
       {items.length > 1 && (
-        <div className="hidden md:flex items-center gap-2 absolute right-8 lg:right-14 bottom-10 z-20">
+        <div className="hidden md:flex items-center gap-2 absolute right-4 sm:right-6 lg:right-10 bottom-10 z-20">
           <button
             type="button"
             onClick={() => jumpToSlide(activeIndex - 1)}

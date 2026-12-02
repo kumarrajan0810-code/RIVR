@@ -152,9 +152,9 @@ export function StreamingNetworkRail() {
           Only on {activeNetwork.name}
         </h2>
 
-        {/* Segmented Pill Tabs with Official Logos */}
+        {/* Segmented Dock Tabs with Official Logos */}
         <div className="flex items-center overflow-x-auto no-scrollbar">
-          <div className="inline-flex items-center gap-1 bg-[#121215]/95 border border-white/[0.08] p-1 rounded-2xl">
+          <div className="inline-flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock">
             {STREAMING_NETWORKS.map((net) => {
               const isSelected = net.id === activeNetwork.id;
               return (
@@ -165,10 +165,10 @@ export function StreamingNetworkRail() {
                   title={net.name}
                   aria-pressed={isSelected}
                   className={cn(
-                    "shrink-0 h-10 sm:h-11 px-4 sm:px-5 rounded-xl flex items-center justify-center transition-all duration-200 cursor-pointer",
+                    "shrink-0 h-10 sm:h-11 px-4 sm:px-5 rounded-lg flex items-center justify-center transition-all duration-200 cursor-pointer",
                     isSelected
                       ? "bg-[#2C2C32] shadow-sm opacity-100"
-                      : "opacity-60 hover:opacity-100 hover:bg-white/[0.05]"
+                      : "opacity-60 hover:opacity-100 hover:bg-white/[0.04]"
                   )}
                 >
                   <Image

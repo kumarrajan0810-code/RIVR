@@ -165,6 +165,10 @@ body {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px));
 }
 
+.chamfer-dock {
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 10px, 100% 100%, calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 10px), 0 0);
+}
+
 .diagonal-slice {
   clip-path: polygon(10% 0, 100% 0, 90% 100%, 0% 100%);
 }

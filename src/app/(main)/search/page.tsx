@@ -97,16 +97,16 @@ export default function SearchPage() {
 
       {/* Filter Tabs */}
       {(debouncedQuery.trim() || selectedYear) && (
-        <div className="inline-flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] overflow-x-auto no-scrollbar">
+        <div className="inline-flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock overflow-x-auto no-scrollbar">
           {filterButtons.map((btn) => (
             <button
               key={btn.type}
               onClick={() => setFilter(btn.type)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap",
                 filter === btn.type
-                  ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                  : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
               )}
             >
               {btn.icon}

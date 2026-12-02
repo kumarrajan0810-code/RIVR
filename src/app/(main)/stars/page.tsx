@@ -78,14 +78,14 @@ export default function StarsPage() {
 
       {/* Filters & Search Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] w-full sm:w-auto overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock w-full sm:w-auto overflow-x-auto no-scrollbar">
           <button
             onClick={() => setFilterType("all")}
             className={cn(
-              "flex items-center px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
+              "flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap",
               filterType === "all"
-                ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                ? "bg-[#2C2C32] text-white shadow-sm"
+                : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
             )}
           >
             All Icons
@@ -93,10 +93,10 @@ export default function StarsPage() {
           <button
             onClick={() => setFilterType("actor")}
             className={cn(
-              "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
+              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap",
               filterType === "actor"
-                ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                ? "bg-[#2C2C32] text-white shadow-sm"
+                : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
             )}
           >
             <Star className="w-3.5 h-3.5" />
@@ -105,10 +105,10 @@ export default function StarsPage() {
           <button
             onClick={() => setFilterType("director")}
             className={cn(
-              "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
+              "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap",
               filterType === "director"
-                ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                ? "bg-[#2C2C32] text-white shadow-sm"
+                : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
             )}
           >
             <Film className="w-3.5 h-3.5" />

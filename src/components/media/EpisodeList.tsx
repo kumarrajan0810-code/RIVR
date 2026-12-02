@@ -310,16 +310,16 @@ export function EpisodeList({
           </button>
 
           {/* List / Grid View Switcher */}
-          <div className="inline-flex items-center gap-1 bg-[#121215]/95 border border-white/[0.08] p-1 rounded-full">
+          <div className="inline-flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock">
             <button
               type="button"
               onClick={() => setViewMode("list")}
               aria-label="List view"
               className={cn(
-                "w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+                "w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
                 viewMode === "list"
-                  ? "bg-[#2C2C32] text-white"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
               )}
             >
               <List className="w-3.5 h-3.5" />
@@ -329,10 +329,10 @@ export function EpisodeList({
               onClick={() => setViewMode("grid")}
               aria-label="Grid view"
               className={cn(
-                "w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+                "w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
                 viewMode === "grid"
-                  ? "bg-[#2C2C32] text-white"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
               )}
             >
               <LayoutGrid className="w-3.5 h-3.5" />

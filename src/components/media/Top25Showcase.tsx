@@ -541,7 +541,7 @@ export function Top25Showcase({ className }: Top25ShowcaseProps) {
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
           {/* Category Tabs */}
-          <div className="flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08]">
+          <div className="flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock">
             {(
               [
                 { id: "movies", label: "Movies", icon: Film },
@@ -557,10 +557,10 @@ export function Top25Showcase({ className }: Top25ShowcaseProps) {
                   type="button"
                   onClick={() => setCategory(tab.id)}
                   className={cn(
-                    "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer",
+                    "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer",
                     active
-                      ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                      : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                      ? "bg-[#2C2C32] text-white shadow-sm"
+                      : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
                   )}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -571,17 +571,17 @@ export function Top25Showcase({ className }: Top25ShowcaseProps) {
           </div>
 
           {/* Time Window Selector */}
-          <div className="flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock overflow-x-auto no-scrollbar">
             {windowOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setWindow(opt.id)}
                 className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer",
+                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer",
                   window === opt.id
-                    ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                    : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                    ? "bg-[#2C2C32] text-white shadow-sm"
+                    : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
                 )}
               >
                 {opt.icon}

@@ -293,17 +293,17 @@ export function UpcomingSection({ className }: UpcomingSectionProps) {
           Coming Soon
         </h2>
 
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08]">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar bg-[#111116]/90 backdrop-blur-2xl border border-white/[0.1] px-2 py-1 shadow-xl shadow-black/40 chamfer-dock">
           {filterTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer",
                 filter === tab.id
-                  ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
-                  : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
+                  ? "bg-[#2C2C32] text-white shadow-sm"
+                  : "text-[#9A9AA6] hover:text-white hover:bg-white/[0.04]"
               )}
             >
               {tab.icon}
