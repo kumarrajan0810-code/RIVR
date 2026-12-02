@@ -14,6 +14,7 @@ import { cineProProvider } from "@/providers/cinepro/provider";
 import { autoEmbedProvider } from "@/providers/autoembed/provider";
 import { debridProvider } from "@/providers/debrid/provider";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { useHistoryStore } from "@/stores/historyStore";
 import { useUserStore } from "@/stores/userStore";
 import { parseEpisodeInfo } from "@/lib/utils";
 import { MediaType, type Stream, type MediaItem, type Episode } from "@/providers/core/types";
@@ -58,50 +59,13 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   const parsedTime = timeParam ? parseInt(timeParam, 10) : undefined;
 
   const [media, setMedia] = useState<MediaItem | null>(null);
-  const { getProgress, recordProgress } = useWatchHistory();
-  const { debridApiKey } = useUserStore();
+  const { getProgress } = useWatchHistory();
 
-  const [availableStreams, setAvailableStreams] = useState<Stream[]>([]);
-  const [currentStream, setCurrentStream] = useState<Stream | null>(null);
-  const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
-  const [resumeState, setResumeState] = useState<{
-    key: string;
-    decision: "pending" | "resumed" | "dismissed";
-    anchorPoint: number;
-  }>({ key: "", decision: "pending", anchorPoint: 0 });
-
-  // Explicit user-selected source preference (persists across back navigation, replays, and tabs)
-  const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
-    if (serverParam) return serverParam;
-    return readStoredProvider(id);
-  });
-
-  const preferredProviderRef = useRef<string | null>(preferredProvider);
-  const lastLiveReportRef = useRef<number>(0);
-  const latestPositionRef = useRef<number>(0);
-  const lastTickWallTimeRef = useRef<number>(Date.now());
-  useEffect(() => {
-    preferredProviderRef.current = preferredProvider;
-  }, [preferredProvider]);
-
-  // Keep local preference synced if URL explicitly carries ?server=
-  useEffect(() => {
-    if (serverParam && serverParam !== preferredProvider) {
-      setPreferredProvider(serverParam);
-      preferredProviderRef.current = serverParam;
-      saveExplicitProvider(id, serverParam);
-    }
-  }, [serverParam, id, preferredProvider]);
-
-  // Parse current episode info from search param
   const parsedEp = parseEpisodeInfo(episodeId);
-
-  // Active Season state (for episode drawer navigation)
   const [activeSeason, setActiveSeason] = useState<number>(() => parsedEp.season || 1);
   const [seasonEpisodes, setSeasonEpisodes] = useState<Episode[]>([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
-  // Synchronize active season when episodeId parameter changes
   useEffect(() => {
     if (episodeId) {
       const info = parseEpisodeInfo(episodeId);
@@ -109,9 +73,8 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         setActiveSeason(info.season);
       }
     }
-  }, [episodeId]);
+  }, [episodeId, activeSeason]);
 
-  // Load media details
   useEffect(() => {
     async function fetchMedia() {
       if (!media) {
@@ -129,7 +92,6 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     fetchMedia();
   }, [id, media]);
 
-  // Load season episodes for series / anime / drama
   useEffect(() => {
     if (!media || media.type === MediaType.MOVIE) {
       setSeasonEpisodes([]);
@@ -138,7 +100,6 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
     let isMounted = true;
     async function loadEpisodes() {
-      // 1. Check if media.seasons already has episodes for activeSeason
       const localSeason = media?.seasons?.find((s) => s.seasonNumber === activeSeason);
       if (localSeason?.episodes && localSeason.episodes.length > 0) {
         if (isMounted) {
@@ -148,7 +109,6 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         return;
       }
 
-      // 2. Fetch from API endpoint
       setEpisodesLoading(true);
       try {
         const res = await fetch(`/api/media/${id}/episodes?season=${activeSeason}`);
@@ -160,7 +120,6 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
             return;
           }
         }
-        // 3. Fallback to mock data
         const fallback = MOCK_EPISODES[`${id}:${activeSeason}`] || [];
         if (isMounted) setSeasonEpisodes(fallback);
       } catch {
@@ -177,39 +136,17 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     };
   }, [id, media, activeSeason]);
 
-  // Resume position: URL parameter ?t=... takes precedence, then saved progress
-  const activeEpisodeKey = `${id}::${episodeId || "movie"}`;
-  const savedProgress = getProgress(id, episodeId);
-  const rawStartAt =
-    parsedTime !== undefined && !isNaN(parsedTime) && parsedTime >= 0
-      ? parsedTime
-      : savedProgress?.position || 0;
-
-  const isSameResumeKey = resumeState.key === activeEpisodeKey;
-  const resumeDecision = isSameResumeKey ? resumeState.decision : "pending";
-  const startAt =
-    parsedTime === 0
-      ? 0
-      : isSameResumeKey
-      ? resumeState.anchorPoint
-      : rawStartAt;
-
-  const isWaitingForResumeChoice = startAt > 0 && resumeDecision === "pending";
-  const isWaitingForResumeChoiceRef = useRef(isWaitingForResumeChoice);
-  useEffect(() => {
-    isWaitingForResumeChoiceRef.current = isWaitingForResumeChoice;
-  }, [isWaitingForResumeChoice]);
-
-  // Auto-redirect to first episode or saved episode if watching a series without ?episode=
+  // Auto-redirect to saved episode or first episode if watching a series without ?episode=
+  const savedSeriesProgress = getProgress(id, episodeId);
   useEffect(() => {
     if (!media || media.type === MediaType.MOVIE || episodeId) return;
 
-    const currentServer = preferredProviderRef.current;
+    const currentServer = serverParam || readStoredProvider(id);
     const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
 
-    if (savedProgress?.episodeId) {
+    if (savedSeriesProgress?.episodeId) {
       router.replace(
-        `/watch/${id}?episode=${encodeURIComponent(savedProgress.episodeId)}${serverQuery}&t=${Math.floor(savedProgress.position || 0)}`
+        `/watch/${id}?episode=${encodeURIComponent(savedSeriesProgress.episodeId)}${serverQuery}&t=${Math.floor(savedSeriesProgress.position || 0)}`
       );
       return;
     }
@@ -219,7 +156,109 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         `/watch/${id}?episode=${encodeURIComponent(seasonEpisodes[0].id)}${serverQuery}&t=0`
       );
     }
-  }, [media, episodeId, savedProgress, seasonEpisodes, id, router]);
+  }, [media, episodeId, savedSeriesProgress, seasonEpisodes, id, router, serverParam]);
+
+  const activeEpisodeKey = `${id}::${episodeId || "movie"}`;
+
+  return (
+    <WatchEpisodeSession
+      key={activeEpisodeKey}
+      id={id}
+      episodeId={episodeId}
+      parsedTime={parsedTime}
+      serverParam={serverParam}
+      media={media}
+      activeSeason={activeSeason}
+      onSelectSeason={setActiveSeason}
+      seasonEpisodes={seasonEpisodes}
+      episodesLoading={episodesLoading}
+    />
+  );
+}
+
+interface WatchEpisodeSessionProps {
+  id: string;
+  episodeId?: string;
+  parsedTime?: number;
+  serverParam?: string;
+  media: MediaItem | null;
+  activeSeason: number;
+  onSelectSeason: (seasonNumber: number) => void;
+  seasonEpisodes: Episode[];
+  episodesLoading: boolean;
+}
+
+function WatchEpisodeSession({
+  id,
+  episodeId,
+  parsedTime,
+  serverParam,
+  media,
+  activeSeason,
+  onSelectSeason,
+  seasonEpisodes,
+  episodesLoading,
+}: WatchEpisodeSessionProps) {
+  const router = useRouter();
+  const { getProgress, recordProgress } = useWatchHistory();
+  const { debridApiKey } = useUserStore();
+
+  const [availableStreams, setAvailableStreams] = useState<Stream[]>([]);
+  const [currentStream, setCurrentStream] = useState<Stream | null>(null);
+  const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
+
+  const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
+    if (serverParam) return serverParam;
+    return readStoredProvider(id);
+  });
+
+  // Lock initial resume target ONCE when entering this episode/movie so live progress
+  // writes never mutate anchorPoint into a mid-playback popup or freeze tracking.
+  const [resumeState, setResumeState] = useState<{
+    decision: "pending" | "resumed" | "dismissed";
+    anchorPoint: number;
+  }>(() => {
+    if (parsedTime === 0) {
+      return { decision: "dismissed", anchorPoint: 0 };
+    }
+    const saved = useHistoryStore.getState().getProgress(id, episodeId);
+    const pos =
+      parsedTime !== undefined && !isNaN(parsedTime) && parsedTime > 0
+        ? Math.floor(parsedTime)
+        : Math.floor(saved?.position || 0);
+    return {
+      decision: pos > 0 ? "pending" : "dismissed",
+      anchorPoint: pos,
+    };
+  });
+
+  const preferredProviderRef = useRef<string | null>(preferredProvider);
+  const lastLiveReportRef = useRef<number>(0);
+  const latestPositionRef = useRef<number>(resumeState.anchorPoint);
+  const pendingPlaybackPosRef = useRef<number>(0);
+  const lastTickWallTimeRef = useRef<number>(0);
+  const resumedWallTimeRef = useRef<number>(0);
+  const postResumeSeekConfirmedRef = useRef<boolean>(false);
+  const resumeDecisionRef = useRef(resumeState.decision);
+
+  useEffect(() => {
+    preferredProviderRef.current = preferredProvider;
+  }, [preferredProvider]);
+
+  useEffect(() => {
+    resumeDecisionRef.current = resumeState.decision;
+  }, [resumeState.decision]);
+
+  useEffect(() => {
+    if (serverParam && serverParam !== preferredProvider) {
+      setPreferredProvider(serverParam);
+      preferredProviderRef.current = serverParam;
+      saveExplicitProvider(id, serverParam);
+    }
+  }, [serverParam, id, preferredProvider]);
+
+  const parsedEp = parseEpisodeInfo(episodeId);
+  const startAt = parsedTime === 0 ? 0 : resumeState.anchorPoint;
 
   // Find active episode object
   let activeEpisode: Episode | undefined = seasonEpisodes.find(
@@ -268,83 +307,14 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       }
     : {};
 
-  // Handlers for in-player episode switching with server preservation
-  const handleNextEpisode = () => {
-    const currentServer = currentStream?.provider || preferredProviderRef.current;
-    const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
+  // Avoid loading/recording movie progress temporarily while series URL redirects to ?episode=
+  const isSeriesAwaitingEpisode = Boolean(media && media.type !== MediaType.MOVIE && !episodeId);
 
-    if (nextEpisode) {
-      router.replace(`/watch/${id}?episode=${encodeURIComponent(nextEpisode.id)}${serverQuery}&t=0`);
-    } else if (media?.seasons) {
-      const nextSeason = media.seasons.find((s) => s.seasonNumber === (parsedEp.season || 1) + 1);
-      if (nextSeason) {
-        const nextEpId = nextSeason.episodes?.[0]?.id || `${id}-s${nextSeason.seasonNumber}e1`;
-        setActiveSeason(nextSeason.seasonNumber);
-        router.replace(`/watch/${id}?episode=${encodeURIComponent(nextEpId)}${serverQuery}&t=0`);
-      }
-    }
-  };
-
-  const handleSelectEpisode = (ep: Episode) => {
-    const currentServer = currentStream?.provider || preferredProviderRef.current;
-    const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
-    router.replace(`/watch/${id}?episode=${encodeURIComponent(ep.id)}${serverQuery}&t=0`);
-  };
-
-  const handleSelectSeason = (seasonNum: number) => {
-    setActiveSeason(seasonNum);
-  };
-
-  // User manually selects a server / stream from the source menu
-  const handleSelectStream = (stream: Stream) => {
-    setPreferredProvider(stream.provider);
-    preferredProviderRef.current = stream.provider;
-    setCurrentStream(stream);
-    saveExplicitProvider(id, stream.provider);
-
-    const preservedPos = isWaitingForResumeChoiceRef.current
-      ? Math.max(0, Math.floor(startAt))
-      : Math.max(0, Math.floor(latestPositionRef.current || startAt || 0));
-
-    if (resumeDecision === "resumed" || isSameResumeKey) {
-      setResumeState({
-        key: activeEpisodeKey,
-        decision: resumeDecision,
-        anchorPoint: preservedPos,
-      });
-    }
-
-    if (media && streamMatchesEpisode) {
-      const existing = getProgress(id, episodeId);
-      const totalDur = existing?.duration || estimatedRuntimeSeconds;
-      const pct =
-        preservedPos > 0
-          ? Math.min(Math.max(Math.round((preservedPos / totalDur) * 100), 1), 90)
-          : 1;
-      recordProgress(media, {
-        mediaId: id,
-        episodeId,
-        ...epMeta,
-        position: preservedPos,
-        duration: totalDur,
-        percentage: pct,
-        provider: stream.provider,
-        lastWatched: new Date().toISOString(),
-        completed: false,
-      });
-    }
-
-    const params = new URLSearchParams();
-    if (episodeId) params.set("episode", episodeId);
-    params.set("server", stream.provider);
-    params.set("t", String(preservedPos));
-    router.replace(`/watch/${id}?${params.toString()}`);
-  };
-
-  // Load streams whenever episodeId changes, keeping user's chosen server fixed
   const activeStreamKey = `${id}::${episodeId || "movie"}`;
 
   useEffect(() => {
+    if (isSeriesAwaitingEpisode) return;
+
     let active = true;
     const requestKey = `${id}::${episodeId || "movie"}`;
 
@@ -404,9 +374,9 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     return () => {
       active = false;
     };
-  }, [id, episodeId, media, debridApiKey, serverParam]);
+  }, [id, episodeId, media, debridApiKey, serverParam, isSeriesAwaitingEpisode, getProgress]);
 
-  const isStreamPending = loadedStreamKey !== activeStreamKey;
+  const isStreamPending = isSeriesAwaitingEpisode || loadedStreamKey !== activeStreamKey;
   const streamMatchesEpisode = !isStreamPending && Boolean(currentStream);
   const estimatedRuntimeSeconds =
     (activeEpisode?.runtime ||
@@ -436,17 +406,12 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       lastWatched: new Date().toISOString(),
       completed: false,
     });
-  }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
+  }, [media, id, episodeId, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
   // Continuous fast sync while active episode stream is playing (every 2s)
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
     const interval = setInterval(() => {
-      if (isWaitingForResumeChoiceRef.current) {
-        lastTickWallTimeRef.current = Date.now();
-        return;
-      }
-
       const now = Date.now();
       // Avoid overriding when iframe/video emitted a live timeupdate recently
       if (now - lastLiveReportRef.current < 3500) {
@@ -454,13 +419,29 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         return;
       }
 
-      const elapsedSec = Math.max(1, Math.round((now - lastTickWallTimeRef.current) / 1000));
+      const prevTick = lastTickWallTimeRef.current || now;
+      const elapsedSec = Math.max(1, Math.min(10, Math.round((now - prevTick) / 1000)));
       lastTickWallTimeRef.current = now;
 
+      // If prompt is pending (user hasn't clicked Resume or ×), track playback from 0:00
+      // without overwriting saved resume point until they watch >= 15s for real.
+      if (resumeDecisionRef.current === "pending" && startAt > 0) {
+        pendingPlaybackPosRef.current += elapsedSec;
+        if (pendingPlaybackPosRef.current < 15) {
+          return;
+        }
+        latestPositionRef.current = pendingPlaybackPosRef.current;
+      } else {
+        const current = getProgress(id, episodeId);
+        const basePos =
+          resumeDecisionRef.current === "resumed"
+            ? Math.max(latestPositionRef.current, current?.position ?? 0, startAt)
+            : Math.max(latestPositionRef.current, current?.position ?? 0);
+        latestPositionRef.current = basePos + elapsedSec;
+      }
+
+      const newPos = Math.floor(latestPositionRef.current);
       const current = getProgress(id, episodeId);
-      const basePos = Math.max(latestPositionRef.current, current?.position ?? startAt ?? 0);
-      const newPos = basePos + elapsedSec;
-      latestPositionRef.current = newPos;
       const totalDur = current?.duration || estimatedRuntimeSeconds;
       const newPct = Math.min(Math.max(Math.round((newPos / totalDur) * 100), 1), 90);
 
@@ -481,28 +462,40 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
   const flushCurrentProgress = () => {
-    if (!media || !streamMatchesEpisode || isWaitingForResumeChoiceRef.current) return;
+    if (!media || !streamMatchesEpisode) return;
     const now = Date.now();
-    const current = getProgress(id, episodeId);
-    let finalPos = Math.max(latestPositionRef.current, current?.position ?? startAt ?? 0);
-
-    // Add elapsed seconds since last tick when embed does not emit live postMessage timeupdates
-    if (now - lastLiveReportRef.current >= 3500) {
-      const extraSec = Math.floor((now - lastTickWallTimeRef.current) / 1000);
-      if (extraSec > 0 && extraSec < 60) {
-        finalPos += extraSec;
-      }
-    }
+    const prevTick = lastTickWallTimeRef.current || now;
+    const extraSec =
+      now - lastLiveReportRef.current >= 3500
+        ? Math.max(0, Math.min(60, Math.floor((now - prevTick) / 1000)))
+        : 0;
     lastTickWallTimeRef.current = now;
-    latestPositionRef.current = finalPos;
 
+    if (resumeDecisionRef.current === "pending" && startAt > 0) {
+      pendingPlaybackPosRef.current += extraSec;
+      // Preserve saved checkpoint on brief bounce (< 15s); otherwise save new watched point!
+      if (pendingPlaybackPosRef.current < 15) {
+        return;
+      }
+      latestPositionRef.current = pendingPlaybackPosRef.current;
+    } else {
+      const current = getProgress(id, episodeId);
+      const basePos =
+        resumeDecisionRef.current === "resumed"
+          ? Math.max(latestPositionRef.current, current?.position ?? 0, startAt)
+          : Math.max(latestPositionRef.current, current?.position ?? 0);
+      latestPositionRef.current = basePos + extraSec;
+    }
+
+    const finalPos = Math.floor(latestPositionRef.current);
+    const current = getProgress(id, episodeId);
     const totalDur = current?.duration || estimatedRuntimeSeconds;
     const pct = Math.min(Math.max(Math.round((finalPos / totalDur) * 100), 1), 90);
     recordProgress(media, {
       mediaId: id,
       episodeId,
       ...epMeta,
-      position: Math.floor(finalPos),
+      position: finalPos,
       duration: totalDur,
       percentage: pct,
       provider: currentStream?.provider || preferredProviderRef.current || undefined,
@@ -511,32 +504,59 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     });
   };
 
-  // Flush progress on browser back, unmount, or tab leave so Continue Watching updates instantly
+  // Flush progress on browser back, tab hide, unmount, or close so Continue Watching updates instantly
   const flushRef = useRef(flushCurrentProgress);
   useEffect(() => {
     flushRef.current = flushCurrentProgress;
   });
 
   useEffect(() => {
-    const handleLeave = () => flushRef.current();
-    window.addEventListener("pagehide", handleLeave);
+    const handlePageHide = () => flushRef.current();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushRef.current();
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
-      window.removeEventListener("pagehide", handleLeave);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       flushRef.current();
     };
   }, []);
 
   const handleTimeUpdate = (currentTime: number, duration: number, progressPct?: number) => {
-    if (duration <= 0 || !media || !streamMatchesEpisode || isWaitingForResumeChoiceRef.current) return;
+    if (duration <= 0 || !media || !streamMatchesEpisode) return;
+    const sec = Math.floor(currentTime);
     lastLiveReportRef.current = Date.now();
     lastTickWallTimeRef.current = Date.now();
-    latestPositionRef.current = Math.floor(currentTime);
+
+    if (resumeDecisionRef.current === "pending" && startAt > 0) {
+      pendingPlaybackPosRef.current = sec;
+      if (sec < 15) return;
+    } else if (
+      resumeDecisionRef.current === "resumed" &&
+      startAt > 15 &&
+      !postResumeSeekConfirmedRef.current
+    ) {
+      if (sec >= 10 || sec >= startAt - 10) {
+        postResumeSeekConfirmedRef.current = true;
+      } else if (Date.now() - resumedWallTimeRef.current < 12000) {
+        // Ignore transient 0..9s ticks while embed is finishing seek to startAt
+        return;
+      } else {
+        postResumeSeekConfirmedRef.current = true;
+      }
+    }
+
+    latestPositionRef.current = sec;
     const percentage = progressPct !== undefined ? progressPct : Math.round((currentTime / duration) * 100);
     recordProgress(media, {
       mediaId: id,
       episodeId,
       ...epMeta,
-      position: Math.floor(currentTime),
+      position: sec,
       duration: Math.floor(duration),
       percentage,
       provider: currentStream?.provider || preferredProviderRef.current || undefined,
@@ -547,12 +567,13 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
   const handleResumeAccept = () => {
     const targetPos = Math.max(0, Math.floor(startAt));
+    resumedWallTimeRef.current = Date.now();
+    postResumeSeekConfirmedRef.current = false;
     latestPositionRef.current = targetPos;
     lastTickWallTimeRef.current = Date.now();
     lastLiveReportRef.current = 0;
-    isWaitingForResumeChoiceRef.current = false;
+    resumeDecisionRef.current = "resumed";
     setResumeState({
-      key: activeEpisodeKey,
       decision: "resumed",
       anchorPoint: targetPos,
     });
@@ -578,26 +599,30 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   };
 
   const handleResumeDismiss = () => {
-    if (resumeDecision === "pending") {
-      latestPositionRef.current = 0;
+    if (resumeDecisionRef.current === "pending") {
+      const resumedFromStart = Math.max(0, Math.floor(pendingPlaybackPosRef.current));
+      latestPositionRef.current = resumedFromStart;
       lastTickWallTimeRef.current = Date.now();
       lastLiveReportRef.current = 0;
-      isWaitingForResumeChoiceRef.current = false;
+      resumeDecisionRef.current = "dismissed";
       setResumeState({
-        key: activeEpisodeKey,
         decision: "dismissed",
         anchorPoint: 0,
       });
       if (media && streamMatchesEpisode) {
         const existing = getProgress(id, episodeId);
         const totalDur = existing?.duration || estimatedRuntimeSeconds;
+        const pct =
+          resumedFromStart > 0
+            ? Math.min(Math.max(Math.round((resumedFromStart / totalDur) * 100), 1), 90)
+            : 1;
         recordProgress(media, {
           mediaId: id,
           episodeId,
           ...epMeta,
-          position: 0,
+          position: resumedFromStart,
           duration: totalDur,
-          percentage: 1,
+          percentage: pct,
           provider: currentStream?.provider || preferredProviderRef.current || undefined,
           lastWatched: new Date().toISOString(),
           completed: false,
@@ -608,11 +633,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
   const handleStartOver = () => {
     latestPositionRef.current = 0;
+    pendingPlaybackPosRef.current = 0;
     lastTickWallTimeRef.current = Date.now();
     lastLiveReportRef.current = 0;
-    isWaitingForResumeChoiceRef.current = false;
+    resumeDecisionRef.current = "dismissed";
     setResumeState({
-      key: activeEpisodeKey,
       decision: "dismissed",
       anchorPoint: 0,
     });
@@ -635,6 +660,82 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     if (episodeId) params.set("episode", episodeId);
     if (currentServer) params.set("server", currentServer);
     params.set("t", "0");
+    router.replace(`/watch/${id}?${params.toString()}`);
+  };
+
+  // Handlers for in-player episode switching with server preservation
+  const handleNextEpisode = () => {
+    flushCurrentProgress();
+    const currentServer = currentStream?.provider || preferredProviderRef.current;
+    const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
+
+    if (nextEpisode) {
+      router.replace(`/watch/${id}?episode=${encodeURIComponent(nextEpisode.id)}${serverQuery}&t=0`);
+    } else if (media?.seasons) {
+      const nextSeason = media.seasons.find((s) => s.seasonNumber === (parsedEp.season || 1) + 1);
+      if (nextSeason) {
+        const nextEpId = nextSeason.episodes?.[0]?.id || `${id}-s${nextSeason.seasonNumber}e1`;
+        onSelectSeason(nextSeason.seasonNumber);
+        router.replace(`/watch/${id}?episode=${encodeURIComponent(nextEpId)}${serverQuery}&t=0`);
+      }
+    }
+  };
+
+  const handleSelectEpisode = (ep: Episode) => {
+    flushCurrentProgress();
+    const currentServer = currentStream?.provider || preferredProviderRef.current;
+    const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
+    router.replace(`/watch/${id}?episode=${encodeURIComponent(ep.id)}${serverQuery}&t=0`);
+  };
+
+  // User manually selects a server / stream from the source menu
+  const handleSelectStream = (stream: Stream) => {
+    setPreferredProvider(stream.provider);
+    preferredProviderRef.current = stream.provider;
+    setCurrentStream(stream);
+    saveExplicitProvider(id, stream.provider);
+
+    let preservedPos = 0;
+    if (resumeDecisionRef.current === "pending" && startAt > 0) {
+      preservedPos =
+        pendingPlaybackPosRef.current >= 15
+          ? Math.floor(pendingPlaybackPosRef.current)
+          : Math.floor(startAt);
+    } else {
+      preservedPos = Math.max(0, Math.floor(latestPositionRef.current || startAt || 0));
+    }
+
+    if (preservedPos > 0) {
+      setResumeState({
+        decision: resumeDecisionRef.current === "dismissed" ? "resumed" : resumeDecisionRef.current,
+        anchorPoint: preservedPos,
+      });
+    }
+
+    if (media && streamMatchesEpisode) {
+      const existing = getProgress(id, episodeId);
+      const totalDur = existing?.duration || estimatedRuntimeSeconds;
+      const pct =
+        preservedPos > 0
+          ? Math.min(Math.max(Math.round((preservedPos / totalDur) * 100), 1), 90)
+          : 1;
+      recordProgress(media, {
+        mediaId: id,
+        episodeId,
+        ...epMeta,
+        position: preservedPos,
+        duration: totalDur,
+        percentage: pct,
+        provider: stream.provider,
+        lastWatched: new Date().toISOString(),
+        completed: false,
+      });
+    }
+
+    const params = new URLSearchParams();
+    if (episodeId) params.set("episode", episodeId);
+    params.set("server", stream.provider);
+    params.set("t", String(preservedPos));
     router.replace(`/watch/${id}?${params.toString()}`);
   };
 
@@ -677,7 +778,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       nextEpisodeLabel={nextEpisodeLabel}
       seasons={media?.type !== MediaType.MOVIE ? media?.seasons : undefined}
       activeSeason={activeSeason}
-      onSelectSeason={handleSelectSeason}
+      onSelectSeason={onSelectSeason}
       episodesLoading={episodesLoading}
     />
   );
