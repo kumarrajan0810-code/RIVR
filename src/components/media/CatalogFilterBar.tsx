@@ -43,7 +43,7 @@ const SORT_OPTIONS: { id: CatalogSortOption; label: string }[] = [
 ];
 
 interface CatalogFilterBarProps {
-  title: string;
+  title?: string;
   genres: string[];
   selectedGenres: string[];
   onToggleGenre: (genre: string) => void;
@@ -109,10 +109,12 @@ export function CatalogFilterBar({
     selectedCountries.length > 0;
 
   return (
-    <div ref={rootRef} className="space-y-4">
-      <h1 className="font-editorial text-2xl sm:text-3xl font-black text-[#F4F4F5]">
-        {title}
-      </h1>
+    <div ref={rootRef} className={title ? "space-y-4" : undefined}>
+      {title && (
+        <h1 className="font-editorial text-2xl sm:text-3xl font-black text-[#F4F4F5]">
+          {title}
+        </h1>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Left Filter Pills */}

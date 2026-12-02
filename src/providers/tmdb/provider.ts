@@ -1,5 +1,6 @@
 import { BaseMediaProvider } from "../core/provider";
 import { tmdbClient } from "./client";
+import { itemMatchesGenre } from "@/lib/mediaFilters";
 import {
   MediaType,
   type MediaItem,
@@ -103,18 +104,22 @@ export class TMDBProvider extends BaseMediaProvider {
     // Text search query
     if (options?.type === MediaType.SERIES) {
       const res = await tmdbClient.searchTV(query, page, year);
-      if (tvGenreId) {
-        res.items = res.items.filter((i) =>
-          i.genres.some((g) => g.id === tvGenreId || g.name.toLowerCase().includes(genre!))
+      if (genre) {
+        res.items = res.items.filter(
+          (i) =>
+            (tvGenreId ? i.genres.some((g) => g.id === tvGenreId) : false) ||
+            itemMatchesGenre(i, genre)
         );
       }
       return res;
     }
     if (options?.type === MediaType.MOVIE) {
       const res = await tmdbClient.searchMovies(query, page, year);
-      if (movieGenreId) {
-        res.items = res.items.filter((i) =>
-          i.genres.some((g) => g.id === movieGenreId || g.name.toLowerCase().includes(genre!))
+      if (genre) {
+        res.items = res.items.filter(
+          (i) =>
+            (movieGenreId ? i.genres.some((g) => g.id === movieGenreId) : false) ||
+            itemMatchesGenre(i, genre)
         );
       }
       return res;
@@ -128,8 +133,11 @@ export class TMDBProvider extends BaseMediaProvider {
 
     let combined = [...moviesRes.items, ...tvRes.items];
     if (genre) {
-      combined = combined.filter((i) =>
-        i.genres.some((g) => g.name.toLowerCase().includes(genre!))
+      combined = combined.filter(
+        (i) =>
+          (movieGenreId ? i.genres.some((g) => g.id === movieGenreId) : false) ||
+          (tvGenreId ? i.genres.some((g) => g.id === tvGenreId) : false) ||
+          itemMatchesGenre(i, genre)
       );
     }
 

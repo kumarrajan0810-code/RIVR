@@ -6,6 +6,8 @@ export interface TMDBMovieRaw {
   poster_path: string | null;
   backdrop_path: string | null;
   release_date?: string;
+  original_language?: string;
+  popularity?: number;
   vote_average: number;
   vote_count: number;
   runtime?: number;
@@ -28,6 +30,8 @@ export interface TMDBTVRaw {
   poster_path: string | null;
   backdrop_path: string | null;
   first_air_date?: string;
+  original_language?: string;
+  popularity?: number;
   vote_average: number;
   vote_count: number;
   episode_run_time?: number[];
