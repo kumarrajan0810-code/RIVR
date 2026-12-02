@@ -20,6 +20,16 @@ export default function SearchPage() {
   const debouncedQuery = useDebounce(query, 350);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const initialQ = new URLSearchParams(window.location.search).get("q");
+      if (initialQ) {
+        const t = setTimeout(() => setQuery(initialQ), 0);
+        return () => clearTimeout(t);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     async function performSearch() {
       if (!debouncedQuery.trim() && !selectedYear) {
         setResults([]);
@@ -59,40 +69,44 @@ export default function SearchPage() {
   ];
 
   return (
-    <div className="px-4 md:px-8 py-6 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-10 pt-24 pb-12 space-y-6">
+      <div className="pb-3 border-b border-white/[0.06]">
+        <h1 className="font-editorial text-3xl font-black text-[#F4F4F5]">Search</h1>
+      </div>
+
       {/* Search input */}
       <div className="relative max-w-2xl">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#E2B788]" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search RIVR for movies, TV shows, and anime..."
-          className="w-full pl-12 pr-10 py-3.5 rounded-xl bg-surface-elevated border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent text-sm"
+          className="w-full pl-12 pr-10 py-3.5 rounded-lg bg-[#111116] border border-white/[0.12] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#E2B788]/60 text-sm transition-colors"
           autoFocus
         />
         {query && (
           <button
             onClick={() => setQuery("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-surface-hover text-muted-foreground cursor-pointer"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-white/10 text-muted-foreground cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Underline Filter Tabs */}
-      {debouncedQuery.trim() && (
-        <div className="flex items-center gap-6 border-b border-[#262626] overflow-x-auto no-scrollbar pb-0">
+      {/* Filter Tabs */}
+      {(debouncedQuery.trim() || selectedYear) && (
+        <div className="inline-flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] overflow-x-auto no-scrollbar">
           {filterButtons.map((btn) => (
             <button
               key={btn.type}
               onClick={() => setFilter(btn.type)}
               className={cn(
-                "flex items-center gap-2 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap",
+                "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
                 filter === btn.type
-                  ? "border-accent text-accent"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
+                  ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
+                  : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
               )}
             >
               {btn.icon}
@@ -110,13 +124,14 @@ export default function SearchPage() {
       {/* Results */}
       {isLoading ? (
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-8 h-8 text-accent animate-spin" />
+          <Loader2 className="w-8 h-8 text-[#E2B788] animate-spin" />
         </div>
-      ) : debouncedQuery.trim() ? (
+      ) : debouncedQuery.trim() || selectedYear ? (
         results.length > 0 ? (
           <div>
-            <p className="text-sm text-muted-foreground mb-4">
-              {results.length} result{results.length !== 1 ? "s" : ""} for &ldquo;{debouncedQuery}&rdquo;
+            <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-4">
+              {results.length} result{results.length !== 1 ? "s" : ""}
+              {debouncedQuery.trim() ? ` for "${debouncedQuery}"` : ""}
             </p>
             <MediaGrid items={results} showType />
           </div>
@@ -124,11 +139,11 @@ export default function SearchPage() {
           <NoResultsState query={debouncedQuery} />
         )
       ) : (
-        <div className="text-center py-20">
-          <div className="w-16 h-16 rounded-2xl bg-surface-elevated flex items-center justify-center mx-auto mb-4">
-            <Search className="w-7 h-7 text-accent" />
+        <div className="text-center py-20 border border-white/[0.06] rounded-lg bg-[#0D0D12]">
+          <div className="w-16 h-16 rounded-xl bg-[#111116] border border-white/10 flex items-center justify-center mx-auto mb-4">
+            <Search className="w-7 h-7 text-[#E2B788]" />
           </div>
-          <h2 className="text-lg font-semibold text-foreground mb-1">Search RIVR</h2>
+          <h2 className="font-editorial text-lg font-bold text-[#F4F4F5] mb-1">Search RIVR</h2>
           <p className="text-sm text-muted-foreground">Find any movie, TV show, or anime across all providers</p>
         </div>
       )}

@@ -43,34 +43,33 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="px-4 md:px-8 py-6 max-w-3xl space-y-8 pb-24">
-      <div>
-        <h1 className="font-display text-3xl font-bold text-foreground mb-1">Settings</h1>
-        <p className="text-muted-foreground text-sm">Manage your playback quality, CDN acceleration, and account preferences</p>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-24 space-y-8">
+      <div className="pb-3 border-b border-white/[0.06]">
+        <h1 className="font-editorial text-3xl font-black text-[#F4F4F5]">Settings</h1>
       </div>
 
       {/* Profile card */}
-      <div className="flex items-center gap-4 p-5 rounded-2xl bg-surface border border-border">
-        <div className="w-14 h-14 rounded-full bg-gradient-to-br from-accent to-[#00DF81]/40 flex items-center justify-center flex-shrink-0 shadow-lg shadow-[#00DF81]/20">
-          <span className="text-black font-bold text-xl">R</span>
+      <div className="flex items-center gap-4 p-5 rounded-xl bg-[#111116] border border-white/[0.1]">
+        <div className="w-14 h-14 rounded-lg bg-[#E2B788] flex items-center justify-center flex-shrink-0 shadow-lg">
+          <span className="text-[#08080B] font-editorial font-black text-xl">R</span>
         </div>
         <div>
           <h3 className="font-semibold text-foreground text-lg">Rajan</h3>
-          <p className="text-sm text-muted-foreground">Personal account • RIVR VIP</p>
+          <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">Personal account · RIVR VIP</p>
         </div>
       </div>
 
-      {/* High-Speed Streaming CDN (Zero-Buffer Acceleration) */}
-      <div className="p-6 rounded-2xl bg-[#141414] border border-[#262626] space-y-5 shadow-xl">
+      {/* High-Speed Streaming CDN */}
+      <div className="p-6 rounded-xl bg-[#111116] border border-white/[0.1] space-y-5 shadow-xl">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-accent/15 flex items-center justify-center text-accent">
-              <Zap className="w-5 h-5 text-accent" />
+            <div className="w-10 h-10 rounded-lg bg-[#E2B788]/15 border border-[#E2B788]/30 flex items-center justify-center text-[#E2B788]">
+              <Zap className="w-5 h-5" />
             </div>
             <div>
               <h3 className="font-display font-semibold text-lg text-foreground flex items-center gap-2">
                 Ultra-Fast CDN Mode
-                <span className="text-[11px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-accent/20 text-accent">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-[#E2B788]/15 text-[#E2B788] border border-[#E2B788]/30">
                   10 Gbps
                 </span>
               </h3>
@@ -80,11 +79,11 @@ export default function SettingsPage() {
             </div>
           </div>
           {debridApiKey ? (
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 flex-shrink-0">
+            <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-[#E2B788]/15 text-[#E2B788] border border-[#E2B788]/30 flex items-center gap-1.5 flex-shrink-0">
               <Check className="w-3.5 h-3.5" /> Active
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground bg-[#202020] px-2.5 py-1 rounded-full flex-shrink-0">
+            <span className="text-xs font-mono text-muted-foreground bg-[#181820] px-2.5 py-1 rounded border border-white/10 flex-shrink-0">
               Standard CDN
             </span>
           )}
@@ -132,7 +131,7 @@ export default function SettingsPage() {
             <Button
               type="submit"
               variant="primary"
-              className="text-black font-bold px-6 py-2.5 whitespace-nowrap cursor-pointer shadow-lg shadow-[#00DF81]/20"
+              className="font-bold px-6 py-2.5 whitespace-nowrap cursor-pointer"
             >
               {savedSuccess ? (
                 <>

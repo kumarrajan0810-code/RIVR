@@ -1,22 +1,26 @@
 "use client";
 
-import { Sidebar } from "@/components/layout/Sidebar";
-import { MobileHeader } from "@/components/layout/MobileHeader";
+import { usePathname } from "next/navigation";
+import { TopNav } from "@/components/layout/TopNav";
 import { MobileNav } from "@/components/layout/MobileNav";
+
+const DETAIL_ROUTE_PATTERN = /^\/(movies|tv|anime|stars|networks)\/.+/;
 
 export default function MainLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const isDetailPage = DETAIL_ROUTE_PATTERN.test(pathname);
+
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
-      <main className="flex-1 min-w-0">
-        <MobileHeader />
-        <div className="pb-20 lg:pb-0">{children}</div>
+    <div className="min-h-screen bg-[#08080B] text-foreground flex flex-col">
+      {!isDetailPage && <TopNav />}
+      <main className={isDetailPage ? "flex-1 min-w-0 pb-12" : "flex-1 min-w-0 pb-20 lg:pb-12"}>
+        {children}
       </main>
-      <MobileNav />
+      {!isDetailPage && <MobileNav />}
     </div>
   );
 }

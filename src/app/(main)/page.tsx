@@ -91,12 +91,12 @@ export default function HomePage() {
   });
 
   return (
-    <div className="space-y-10 md:space-y-14">
-      {/* Hero with rotating latest movies, anime & shows */}
+    <div className="space-y-12 md:space-y-16">
+      {/* Split Dossier Hero Showcase */}
       <HeroSection items={heroItems} />
 
       {/* Content rails */}
-      <div className="space-y-10 md:space-y-14 px-4 md:px-8">
+      <div className="w-full space-y-12 md:space-y-16 px-4 sm:px-6 lg:px-10">
         {/* Continue Watching */}
         {hasMounted && continueWatching.length > 0 && (
           <MediaCarousel
@@ -114,17 +114,17 @@ export default function HomePage() {
           showType
         />
 
-        {/* Top 25 Leaderboard (Movies, Anime, Dramas | Daily, Weekly, Monthly, All-Time Fav) */}
+        {/* Top 25 Editorial Picks & Leaderboard */}
         <Top25Showcase />
 
-        {/* Only on Streaming Providers (Netflix, Prime, HBO Max, Disney+, Apple TV+, Paramount+, Hulu) */}
+        {/* Only on Streaming Providers */}
         <StreamingNetworkRail />
 
-        {/* Upcoming Releases & Coming Soon (Movies, Dramas, Anime) */}
-        <UpcomingSection />
-
-        {/* Star Power Curated Actors & Directors */}
+        {/* Star Power Talent Roster */}
         <StarPowerRail />
+
+        {/* Upcoming Releases & Coming Soon */}
+        <UpcomingSection />
 
         {/* Popular & New Movies */}
         <MediaCarousel
@@ -142,7 +142,7 @@ export default function HomePage() {
 
         {/* Trending Anime */}
         <MediaCarousel
-          title="Trending Anime (Current Season)"
+          title="Trending Anime"
           items={popularAnime}
           seeAllHref="/anime"
         />

@@ -659,7 +659,7 @@ export function VideoPlayer({
                 </button>
 
                 {showSourceMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
+                  <div className="absolute right-0 top-full mt-2 w-60 max-h-72 overflow-y-auto bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
                     <p className="text-[11px] font-semibold text-muted-foreground px-2 py-1">Available Sources</p>
                     {availableStreams.map((s) => (
                       <button
@@ -825,7 +825,7 @@ export function VideoPlayer({
                 </button>
 
                 {showSourceMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-56 bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
+                  <div className="absolute right-0 top-full mt-2 w-60 max-h-72 overflow-y-auto bg-[#181818] border border-[#2e2e2e] rounded-xl shadow-2xl p-1 z-40">
                     <p className="text-[11px] font-semibold text-muted-foreground px-2 py-1">Available Sources</p>
                     {availableStreams.map((s) => (
                       <button

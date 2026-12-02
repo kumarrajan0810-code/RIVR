@@ -18,16 +18,13 @@ export default function ContinueWatchingPage() {
   }, []);
 
   return (
-    <div className="px-4 md:px-8 py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-foreground mb-1">Continue Watching</h1>
-          <p className="text-muted-foreground text-sm">Pick up right where you left off at the exact episode and timestamp</p>
-        </div>
+    <div className="w-full px-4 sm:px-6 lg:px-10 pt-24 pb-12 space-y-6">
+      <div className="flex items-end justify-between pb-3 border-b border-white/[0.06]">
+        <h1 className="font-editorial text-3xl font-black text-[#F4F4F5]">Continue Watching</h1>
         {hasMounted && continueWatching.length > 0 && (
           <button
             onClick={() => clearHistory()}
-            className="text-xs text-muted-foreground hover:text-red-400 transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181818] border border-white/5 hover:border-red-500/30 cursor-pointer"
+            className="text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-red-400 transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111116] border border-white/10 hover:border-red-500/30 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear History</span>
@@ -62,7 +59,7 @@ export default function ContinueWatchingPage() {
             return (
               <div
                 key={item.id}
-                className="group relative flex flex-col rounded-xl overflow-hidden bg-surface-elevated border border-white/10 hover:border-accent/40 transition-all duration-300"
+                className="group relative flex flex-col rounded-lg overflow-hidden bg-[#111116] border border-white/10 hover:border-[#E2B788]/50 transition-all duration-300"
               >
                 {/* Backdrop / Poster Image */}
                 <Link href={resumeUrl} className="relative aspect-video w-full overflow-hidden bg-black block">
@@ -109,18 +106,18 @@ export default function ContinueWatchingPage() {
 
                   {/* Progress bar at bottom of image */}
                   <div className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/90 to-transparent">
-                    <ProgressBar value={progress.percentage} />
+                    <ProgressBar value={progress.percentage} color="gold" />
                   </div>
                 </Link>
 
                 {/* Card Body */}
                 <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
                   <div>
-                    <h3 className="font-semibold text-foreground text-sm line-clamp-1 group-hover:text-white transition-colors">
+                    <h3 className="font-semibold text-foreground text-sm line-clamp-1 group-hover:text-[#E2B788] transition-colors">
                       {item.title}
                     </h3>
                     {episodeLabel && (
-                      <p className="text-xs text-zinc-300 font-medium mt-0.5 line-clamp-1">
+                      <p className="text-xs font-mono text-[#E2B788] font-medium mt-0.5 line-clamp-1">
                         {episodeLabel}
                         {progress.episodeTitle && progress.episodeTitle !== episodeLabel ? ` — ${progress.episodeTitle}` : ""}
                       </p>

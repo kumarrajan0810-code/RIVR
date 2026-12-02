@@ -19,20 +19,20 @@ export function YearFilter({ selectedYear, onSelectYear, className }: YearFilter
   const isCustomYear = selectedYear !== null && !POPULAR_YEARS.includes(selectedYear);
 
   return (
-    <div className={cn("flex items-center gap-2 overflow-x-auto no-scrollbar py-1", className)}>
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground mr-1 flex-shrink-0 font-medium">
-        <Calendar className="w-3.5 h-3.5 text-accent" />
-        <span>Year:</span>
+    <div className={cn("flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1", className)}>
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-muted-foreground mr-1.5 flex-shrink-0 font-mono">
+        <Calendar className="w-3.5 h-3.5 text-[#E2B788]" />
+        <span>Year</span>
       </div>
 
       <button
         type="button"
         onClick={() => onSelectYear(null)}
         className={cn(
-          "px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer",
+          "px-3 py-1 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer border",
           selectedYear === null
-            ? "bg-accent text-black shadow-md shadow-[#00DF81]/20 font-bold"
-            : "bg-[#1f1f1f] text-muted-foreground hover:text-white hover:bg-[#2a2a2a]"
+            ? "bg-[#2C2C32] text-white border-white/15 font-semibold shadow-sm"
+            : "bg-[#121215]/95 text-[#A1A1AA] border-white/[0.08] hover:text-white hover:bg-white/[0.05]"
         )}
       >
         All
@@ -46,10 +46,10 @@ export function YearFilter({ selectedYear, onSelectYear, className }: YearFilter
             type="button"
             onClick={() => onSelectYear(isSelected ? null : year)}
             className={cn(
-              "px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer",
+              "px-3 py-1 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer border font-mono",
               isSelected
-                ? "bg-accent text-black shadow-md shadow-[#00DF81]/20 font-bold"
-                : "bg-[#1f1f1f] text-muted-foreground hover:text-white hover:bg-[#2a2a2a]"
+                ? "bg-[#2C2C32] text-white border-white/15 font-semibold shadow-sm"
+                : "bg-[#121215]/95 text-[#A1A1AA] border-white/[0.08] hover:text-white hover:bg-white/[0.05]"
             )}
           >
             {year}
@@ -66,8 +66,8 @@ export function YearFilter({ selectedYear, onSelectYear, className }: YearFilter
             onSelectYear(val ? parseInt(val, 10) : null);
           }}
           className={cn(
-            "px-2.5 py-1 rounded-full text-xs font-semibold bg-[#1f1f1f] border border-white/10 hover:border-white/20 transition-all cursor-pointer appearance-none pr-6",
-            isCustomYear ? "bg-accent text-black font-bold border-accent" : "text-muted-foreground hover:text-white"
+            "px-2.5 py-1 rounded-md text-xs font-semibold bg-[#111116] border border-white/10 hover:border-white/20 transition-all cursor-pointer appearance-none pr-6 font-mono",
+            isCustomYear ? "bg-[#E2B788] text-[#08080B] font-bold border-[#E2B788]" : "text-muted-foreground hover:text-white"
           )}
         >
           <option value="" className="bg-[#181818] text-white">

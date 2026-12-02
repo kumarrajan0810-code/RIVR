@@ -2,13 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import { Play, Plus, ArrowLeft, Loader2, Check } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Badge, RatingBadge } from "@/components/ui/Badge";
+import { Loader2 } from "lucide-react";
+import { MediaDossierHero } from "@/components/media/MediaDossierHero";
 import { CastList } from "@/components/media/CastList";
-import { SeasonSelector } from "@/components/media/SeasonSelector";
 import { EpisodeList } from "@/components/media/EpisodeList";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { ErrorState } from "@/components/common/EmptyState";
@@ -65,7 +61,6 @@ export default function SeriesDetailPage() {
             return;
           }
         }
-        // Fallback
         const fallback = MOCK_EPISODES[`${id}:${activeSeason}`] || [];
         setSeasonEpisodes(fallback);
       } catch {
@@ -81,8 +76,8 @@ export default function SeriesDetailPage() {
 
   if (loading) {
     return (
-      <div className="w-full h-[60vh] flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-accent animate-spin" />
+      <div className="w-full h-[65vh] flex items-center justify-center">
+        <Loader2 className="w-10 h-10 text-[#E2B788] animate-spin" />
       </div>
     );
   }
@@ -92,138 +87,97 @@ export default function SeriesDetailPage() {
   }
 
   const recommendations = getAllMedia()
-    .filter((m) => m.id !== series.id && m.genres.some((g) => series.genres.some((sg) => sg.id === g.id)))
-    .slice(0, 10);
+    .filter(
+      (m) =>
+        m.id !== series.id &&
+        m.genres.some((g) => series.genres.some((sg) => sg.id === g.id))
+    )
+    .slice(0, 12);
+
+  const savedProgress = getProgress(series.id);
+  const hasProgress = Boolean(
+    savedProgress && (savedProgress.position > 0 || savedProgress.episodeId)
+  );
+  const defaultEpisodeId = seasonEpisodes[0]?.id || `ep-${activeSeason}-1`;
+
+  const playHref = hasProgress
+    ? `/watch/${series.id}?episode=${encodeURIComponent(
+        savedProgress!.episodeId || defaultEpisodeId
+      )}&t=${Math.floor(savedProgress!.position || 0)}`
+    : `/watch/${series.id}?episode=${encodeURIComponent(defaultEpisodeId)}`;
+
+  const playLabel = hasProgress
+    ? savedProgress!.seasonNumber && savedProgress!.episodeNumber
+      ? `Resume S${savedProgress!.seasonNumber}:E${savedProgress!.episodeNumber}`
+      : savedProgress!.episodeNumber
+      ? `Resume Ep ${savedProgress!.episodeNumber}`
+      : "Resume Watching"
+    : "Watch Now";
+
+  const resumeMinutes = hasProgress
+    ? Math.floor((savedProgress!.position || 0) / 60)
+    : undefined;
+
+  const hasSeasons = Boolean(series.seasons && series.seasons.length > 0);
 
   return (
-    <div>
-      {/* Hero backdrop */}
-      <section className="relative h-[50vh] min-h-[350px] max-h-[500px] -mt-14">
-        {series.backdrop ? (
-          <Image src={series.backdrop} alt={series.title} fill className="object-cover object-top" priority sizes="100vw" />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-surface to-background" />
+    <div className="min-h-screen">
+      <MediaDossierHero
+        item={series}
+        backHref="/tv"
+        backLabel="Back to TV Shows"
+        eyebrowLabel="Television Series"
+        playHref={playHref}
+        playLabel={playLabel}
+        resumeMinutes={resumeMinutes}
+        startOverHref={
+          hasProgress
+            ? `/watch/${series.id}?episode=${encodeURIComponent(
+                seasonEpisodes[0]?.id || "ep-1-1"
+              )}&t=0`
+            : undefined
+        }
+        startOverLabel={hasProgress ? "Start from Ep 1" : undefined}
+        inList={isInList(series.id)}
+        onToggleList={() => toggleItem(series)}
+        castAnchorId="cast-section"
+        secondaryAnchorId={
+          hasSeasons
+            ? "episodes-section"
+            : recommendations.length > 0
+            ? "similar-section"
+            : undefined
+        }
+        secondaryAnchorLabel={hasSeasons ? "Episodes" : "Similar"}
+      />
+
+      <div className="w-full px-4 sm:px-6 lg:px-10 pt-10 space-y-14">
+        {series.cast && series.cast.length > 0 && (
+          <section id="cast-section" className="scroll-mt-24">
+            <CastList cast={series.cast} />
+          </section>
         )}
-        <div className="hero-gradient absolute inset-0" />
-        <div className="hero-gradient-bottom absolute inset-0" />
 
-        <div className="absolute top-20 left-4 md:left-8 z-10">
-          <Link href="/tv" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/30 hover:bg-black/50 text-white/80 hover:text-white transition-all backdrop-blur-sm text-sm">
-            <ArrowLeft className="w-4 h-4" /> Back
-          </Link>
-        </div>
-      </section>
-
-      <div className="px-4 md:px-8 -mt-28 relative z-10 max-w-6xl space-y-8">
-        <div className="flex flex-col md:flex-row gap-8">
-          <div className="flex-shrink-0 hidden md:block">
-            <div className="relative w-[200px] aspect-poster rounded-xl overflow-hidden shadow-2xl">
-              {series.poster && <Image src={series.poster} alt={series.title} fill className="object-cover" sizes="200px" />}
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-4">
-            <h1 className="font-display text-3xl md:text-4xl font-bold text-white">{series.title}</h1>
-
-            <div className="flex items-center flex-wrap gap-2">
-              {series.rating && <RatingBadge rating={series.rating} />}
-              {series.year && <Badge variant="outline">{series.year}</Badge>}
-              {series.totalSeasons && <Badge variant="outline">{series.totalSeasons} Seasons</Badge>}
-              {series.totalEpisodes && <Badge variant="outline">{series.totalEpisodes} Episodes</Badge>}
-              {series.genres.map((genre) => <Badge key={genre.id}>{genre.name}</Badge>)}
-            </div>
-
-            <div className="flex items-center flex-wrap gap-3">
-              {(() => {
-                const savedProgress = series ? getProgress(series.id) : undefined;
-                if (savedProgress && (savedProgress.position > 0 || savedProgress.episodeId)) {
-                  const resumeEpId = savedProgress.episodeId || seasonEpisodes[0]?.id || `ep-${activeSeason}-1`;
-                  const resumeUrl = `/watch/${series.id}?episode=${encodeURIComponent(resumeEpId)}&t=${Math.floor(savedProgress.position || 0)}`;
-                  const resumeLabel = savedProgress.seasonNumber && savedProgress.episodeNumber
-                    ? `Resume S${savedProgress.seasonNumber}:E${savedProgress.episodeNumber}`
-                    : savedProgress.episodeNumber
-                      ? `Resume Ep ${savedProgress.episodeNumber}`
-                      : "Resume Watching";
-
-                  return (
-                    <>
-                      <Link href={resumeUrl}>
-                        <Button variant="primary" size="lg" className="font-bold text-black px-6 shadow-xl shadow-white/10 flex items-center gap-2">
-                          <Play className="w-5 h-5 fill-black text-black" />
-                          <span>{resumeLabel}</span>
-                          <span className="text-xs bg-black/25 text-black px-2 py-0.5 rounded-full font-semibold">
-                            {Math.floor((savedProgress.position || 0) / 60)}m
-                          </span>
-                        </Button>
-                      </Link>
-                      <Link href={`/watch/${series.id}?episode=${seasonEpisodes[0]?.id || `ep-1-1`}&t=0`}>
-                        <Button variant="secondary" size="lg" className="border border-white/10 hover:border-white/30 text-xs">
-                          Start from Ep 1
-                        </Button>
-                      </Link>
-                    </>
-                  );
-                }
-
-                return (
-                  <Link href={`/watch/${series.id}?episode=${seasonEpisodes[0]?.id || `ep-${activeSeason}-1`}`}>
-                    <Button variant="primary" size="lg" className="font-bold text-black px-6 shadow-xl shadow-white/10">
-                      <Play className="w-5 h-5 fill-black text-black" /> Watch Now
-                    </Button>
-                  </Link>
-                );
-              })()}
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => series && toggleItem(series)}
-                className="cursor-pointer"
-              >
-                {series && isInList(series.id) ? (
-                  <>
-                    <Check className="w-5 h-5 text-accent" />
-                    <span>In My List</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-5 h-5" />
-                    <span>Add to List</span>
-                  </>
-                )}
-              </Button>
-            </div>
-
-            <p className="text-muted-foreground text-sm leading-relaxed">{series.overview}</p>
-
-            {series.cast && <CastList cast={series.cast} />}
-          </div>
-        </div>
-
-        {/* Seasons & Episodes */}
-        {series.seasons && series.seasons.length > 0 && (
-          <div className="space-y-4">
-            <h2 className="font-display text-xl font-semibold text-foreground">Episodes</h2>
-            <SeasonSelector
-              seasons={series.seasons}
+        {hasSeasons && (
+          <section id="episodes-section" className="scroll-mt-24">
+            <EpisodeList
+              seasons={series.seasons!}
               activeSeason={activeSeason}
               onSeasonChange={setActiveSeason}
+              episodes={seasonEpisodes}
+              loading={episodesLoading}
             />
-            {episodesLoading ? (
-              <div className="py-12 flex justify-center">
-                <Loader2 className="w-8 h-8 text-accent animate-spin" />
-              </div>
-            ) : (
-              <EpisodeList episodes={seasonEpisodes} />
-            )}
-          </div>
+          </section>
         )}
 
         {recommendations.length > 0 && (
-          <MediaCarousel title="You Might Also Like" items={recommendations} showType />
+          <section id="similar-section" className="scroll-mt-24">
+            <MediaCarousel title="You Might Also Like" items={recommendations} showType />
+          </section>
         )}
       </div>
 
-      <div className="h-20" />
+      <div className="h-16" />
     </div>
   );
 }

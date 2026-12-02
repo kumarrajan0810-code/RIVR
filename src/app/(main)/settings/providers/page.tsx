@@ -84,10 +84,9 @@ export default function ProviderSettingsPage() {
   };
 
   return (
-    <div className="px-4 md:px-8 py-6 max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-bold text-foreground mb-1">Media Providers</h1>
-        <p className="text-muted-foreground text-sm">Configure your media sources</p>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 space-y-6">
+      <div className="pb-3 border-b border-white/[0.06]">
+        <h1 className="font-editorial text-3xl font-black text-[#F4F4F5]">Media Providers</h1>
       </div>
 
       <div className="space-y-3">

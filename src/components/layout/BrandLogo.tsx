@@ -37,13 +37,13 @@ interface BrandWordmarkProps {
 
 export function BrandWordmark({ className, size = "md", height }: BrandWordmarkProps) {
   const defaultHeights = {
-    sm: 24,
-    md: 32,
-    lg: 40,
+    sm: 28,
+    md: 36,
+    lg: 44,
   };
 
-  const finalHeight = height ?? defaultHeights[size] ?? 32;
-  const finalWidth = Math.round(finalHeight * 2.15);
+  const finalHeight = height ?? defaultHeights[size] ?? 36;
+  const finalWidth = Math.round(finalHeight * 0.77);
 
   return (
     <div
@@ -54,11 +54,11 @@ export function BrandWordmark({ className, size = "md", height }: BrandWordmarkP
       style={{ height: finalHeight, width: finalWidth }}
     >
       <Image
-        src="/brand/logo-rivr.png"
-        alt="RIVЯ"
+        src="/brand/logo-r.png"
+        alt="Revara"
         width={finalWidth}
         height={finalHeight}
-        className="object-contain object-left h-full w-auto"
+        className="object-contain object-left h-full w-auto drop-shadow-[0_2px_10px_rgba(226,183,136,0.22)]"
         priority
       />
     </div>

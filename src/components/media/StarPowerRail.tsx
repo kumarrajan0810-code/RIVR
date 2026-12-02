@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ChevronRight as ArrowIcon, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowUpRight, Sparkles } from "lucide-react";
 import type { StarPerson } from "@/lib/stars";
 
 export function StarPowerRail() {
@@ -56,42 +56,41 @@ export function StarPowerRail() {
   return (
     <section className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl md:text-2xl font-semibold text-foreground">
+      <div className="flex items-end justify-between pb-2.5 border-b border-white/[0.06]">
+        <h2 className="font-editorial text-xl md:text-2xl font-black text-[#F4F4F5]">
           Star Power
         </h2>
         <Link
           href="/stars"
-          className="text-sm text-muted-foreground hover:text-accent transition-colors font-medium"
+          className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-[#E2B788] transition-colors"
         >
-          See All
+          <span>View All</span>
+          <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
       {/* Carousel */}
       <div className="relative group/carousel -mx-1">
-        {/* Left Arrow */}
         {canScrollLeft && (
           <button
             onClick={() => scroll("left")}
-            className="absolute left-0 top-0 bottom-6 z-10 w-12 flex items-center justify-center bg-gradient-to-r from-background/90 to-transparent opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer"
+            className="hidden sm:flex absolute left-2 top-1/2 -translate-y-6 z-20 w-9 h-9 rounded-lg items-center justify-center bg-[#08080B]/85 hover:bg-[#E2B788] text-white hover:text-[#08080B] border border-white/15 backdrop-blur-md opacity-0 group-hover/carousel:opacity-100 transition-all cursor-pointer"
             aria-label="Scroll left"
           >
-            <ChevronLeft className="w-6 h-6 text-foreground" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
         )}
 
-        {/* Scroll Container */}
         <div
           ref={scrollRef}
           onScroll={checkScroll}
-          className="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth px-1 py-1"
+          className="flex gap-4 md:gap-5 overflow-x-auto no-scrollbar scroll-smooth px-2.5 pt-3 pb-4"
         >
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="flex-shrink-0 w-[135px] sm:w-[160px] md:w-[185px] aspect-[2/3] rounded-2xl bg-[#1F1F1F] animate-pulse"
+                className="flex-shrink-0 w-[145px] sm:w-[165px] md:w-[185px] aspect-[2/3] rounded-lg bg-[#111116] animate-pulse"
               />
             ))
           ) : (
@@ -99,51 +98,72 @@ export function StarPowerRail() {
               <Link
                 key={star.id}
                 href={`/stars/${star.id}`}
-                className="group relative flex-shrink-0 w-[135px] sm:w-[160px] md:w-[185px] aspect-[2/3] rounded-2xl overflow-hidden bg-[#161616] border border-[#262626] hover:border-[#00DF81]/40 transition-all duration-300 shadow-lg hover:shadow-2xl hover:scale-[1.02] select-none block"
+                className="group relative flex-shrink-0 w-[150px] sm:w-[168px] md:w-[186px] pt-1.5 pb-1 select-none block"
               >
-                {/* Photo */}
-                <Image
-                  src={star.image}
-                  alt={star.name}
-                  fill
-                  className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                  sizes="(max-width: 768px) 150px, 185px"
+                {/* Back Tilted Shadow Layer */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-1 top-1 bottom-1 bg-[#151520] border border-[#E2B788]/20 -rotate-2 group-hover:-rotate-3 group-hover:border-[#E2B788]/45 transition-all duration-300"
                 />
+                <div
+                  className="relative p-[1.5px] bg-gradient-to-b from-white/25 via-white/10 to-white/20 group-hover:from-[#E2B788] group-hover:via-[#E2B788]/55 group-hover:to-[#E2B788]/90 transition-all duration-300 shadow-[0_18px_40px_rgba(0,0,0,0.78)] group-hover:shadow-[0_24px_54px_rgba(0,0,0,0.94),0_0_28px_rgba(226, 183, 136,0.22)] group-hover:-translate-y-2"
+                  style={{
+                    clipPath:
+                      "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))",
+                  }}
+                >
+                  <div
+                    className="relative aspect-[2/3.05] overflow-hidden bg-[#0D0D13]"
+                    style={{
+                      clipPath:
+                        "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))",
+                    }}
+                  >
+                    {/* Metallic Foil Sheen Sweep on Hover */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-20 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/[0.09] to-transparent skew-x-12"
+                    />
+                    <Image
+                      src={star.image}
+                      alt={star.name}
+                      fill
+                      className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                      sizes="(max-width: 768px) 165px, 186px"
+                    />
 
-                {/* Dark Vignette Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent opacity-90 group-hover:opacity-80 transition-opacity" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060609] via-[#060609]/35 to-transparent opacity-95 group-hover:opacity-85 transition-opacity" />
 
-                {/* Ambient Green Brand Glow on Hover */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#00DF81]/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-                {/* Content at Bottom */}
-                <div className="absolute bottom-0 inset-x-0 p-3.5 space-y-0.5 z-10">
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] uppercase font-bold tracking-widest text-[#B3B3B2] group-hover:text-white transition-colors">
-                      {star.role}
-                    </span>
-                    <Sparkles className="w-2.5 h-2.5 text-[#00DF81] opacity-0 group-hover:opacity-100 transition-opacity" />
+                    {/* Subtle bottom nameplate strip */}
+                    <div className="absolute bottom-0 inset-x-0 p-3 z-10 bg-gradient-to-t from-[#060609] via-[#060609]/90 to-transparent pt-10">
+                      <div className="w-6 h-[2px] bg-[#E2B788]/75 group-hover:w-10 group-hover:bg-[#E2B788] transition-all duration-300 mb-1.5" />
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-[#E2B788]">
+                          {star.role}
+                        </span>
+                        <Sparkles className="w-2.5 h-2.5 text-[#E2B788] opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </div>
+                      <h3 className="font-editorial font-bold uppercase tracking-wide text-sm text-[#F4F4F5] group-hover:text-[#E2B788] leading-snug transition-colors truncate mt-0.5">
+                        {star.name}
+                      </h3>
+                      <p className="text-[10px] font-mono text-zinc-400 line-clamp-1">
+                        {star.knownFor}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="font-display font-bold text-base md:text-lg text-[#F2F2F2] group-hover:text-[#00DF81] leading-snug transition-colors drop-shadow-md">
-                    {star.name}
-                  </h3>
-                  <p className="text-[11px] text-[#81807E] line-clamp-1 group-hover:text-[#B3B3B2] transition-colors">
-                    {star.knownFor}
-                  </p>
                 </div>
               </Link>
             ))
           )}
         </div>
 
-        {/* Right Arrow */}
         {canScrollRight && (
           <button
             onClick={() => scroll("right")}
-            className="absolute right-0 top-0 bottom-6 z-10 w-12 flex items-center justify-center bg-gradient-to-l from-background/90 to-transparent opacity-0 group-hover/carousel:opacity-100 transition-opacity cursor-pointer"
+            className="hidden sm:flex absolute right-2 top-1/2 -translate-y-6 z-20 w-9 h-9 rounded-lg items-center justify-center bg-[#08080B]/85 hover:bg-[#E2B788] text-white hover:text-[#08080B] border border-white/15 backdrop-blur-md opacity-0 group-hover/carousel:opacity-100 transition-all cursor-pointer"
             aria-label="Scroll right"
           >
-            <ChevronRight className="w-6 h-6 text-foreground" />
+            <ChevronRight className="w-5 h-5" />
           </button>
         )}
       </div>

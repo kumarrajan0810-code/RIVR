@@ -52,7 +52,7 @@ export function mapTMDBMovieToMediaItem(raw: TMDBMovieRaw): MediaItem {
     id: String(c.id),
     name: c.name,
     character: c.character,
-    profileImage: c.profile_path ? getImageUrl(c.profile_path, "w185") : null,
+    profileImage: c.profile_path ? getImageUrl(c.profile_path, "h632") : null,
     order: c.order,
   }));
 
@@ -93,7 +93,7 @@ export function mapTMDBTVToMediaItem(raw: TMDBTVRaw): MediaItem {
     id: String(c.id),
     name: c.name,
     character: c.character,
-    profileImage: c.profile_path ? getImageUrl(c.profile_path, "w185") : null,
+    profileImage: c.profile_path ? getImageUrl(c.profile_path, "h632") : null,
     order: c.order ?? index,
   }));
 

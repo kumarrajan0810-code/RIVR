@@ -9,6 +9,7 @@ import { vidlinkProvider } from "@/providers/vidlink/provider";
 import { vidyProvider } from "@/providers/vidy/provider";
 import { vidRiftProvider } from "@/providers/vidrift/provider";
 import { atlanticProvider } from "@/providers/atlantic/provider";
+import { discoveredEmbedProviders } from "@/providers/embeds/providers";
 import { cineProProvider } from "@/providers/cinepro/provider";
 import { autoEmbedProvider } from "@/providers/autoembed/provider";
 import { debridProvider } from "@/providers/debrid/provider";
@@ -271,6 +272,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         vidyProvider.getStreams(id, episodeId),
         vidRiftProvider.getStreams(id, episodeId),
         atlanticProvider.getStreams(id, episodeId),
+        ...discoveredEmbedProviders.map((provider) => provider.getStreams(id, episodeId)),
         videasyProvider.getStreams(id, episodeId),
         vidlinkProvider.getStreams(id, episodeId),
         vidkingProvider.getStreams(id, episodeId),

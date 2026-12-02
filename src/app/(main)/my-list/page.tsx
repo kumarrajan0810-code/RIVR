@@ -31,14 +31,13 @@ export default function MyListPage() {
   ];
 
   return (
-    <div className="px-4 md:px-8 py-6 space-y-6">
-      <div>
-        <h1 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-1">My List</h1>
-        <p className="text-muted-foreground text-sm">Your saved movies, shows, and anime</p>
+    <div className="w-full px-4 sm:px-6 lg:px-10 pt-24 pb-12 space-y-6">
+      <div className="pb-3 border-b border-white/[0.06]">
+        <h1 className="font-editorial text-3xl font-black text-[#F4F4F5]">My List</h1>
       </div>
 
       {items.length > 0 && (
-        <div className="flex items-center gap-6 border-b border-[#262626] overflow-x-auto no-scrollbar pb-0">
+        <div className="inline-flex items-center gap-1 bg-[#121215]/95 p-1 rounded-2xl border border-white/[0.08] overflow-x-auto no-scrollbar">
           {filterButtons.map((btn) => {
             const isActive = filter === btn.type;
             return (
@@ -46,15 +45,15 @@ export default function MyListPage() {
                 key={btn.type}
                 onClick={() => setFilter(btn.type)}
                 className={cn(
-                  "flex items-center gap-2 pb-3 text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap",
+                  "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap",
                   isActive
-                    ? "border-accent text-accent"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
+                    ? "bg-[#2C2C32] text-white font-semibold shadow-sm"
+                    : "text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]"
                 )}
               >
                 {btn.icon}
                 <span>{btn.label}</span>
-                <span className={cn("text-xs font-normal", isActive ? "text-accent/80" : "text-muted-foreground")}>
+                <span className={cn("text-[11px] font-mono", isActive ? "text-zinc-300" : "text-zinc-500")}>
                   ({btn.count})
                 </span>
               </button>
@@ -67,7 +66,7 @@ export default function MyListPage() {
         <MediaGrid items={filteredItems} showType />
       ) : (
         <EmptyState
-          icon={<Heart className="w-8 h-8 text-accent" />}
+          icon={<Heart className="w-8 h-8 text-[#E2B788]" />}
           title={items.length === 0 ? "Your list is empty" : "No titles found in this category"}
           description="Add movies, shows, and anime to your list by clicking 'My List' to save them for later."
         />

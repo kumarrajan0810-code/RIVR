@@ -150,6 +150,59 @@ export class TMDBClient {
     return (data?.results || []).map(mapTMDBTVToMediaItem);
   }
 
+  async discoverCatalog(options: {
+    type: "movie" | "tv";
+    genreIds?: string[];
+    years?: number[];
+    countries?: string[];
+    sort?: "popularity" | "rating" | "newest" | "title";
+    page?: number;
+  }): Promise<MediaItem[]> {
+    const { type, genreIds = [], years = [], countries = [], sort = "popularity", page = 1 } = options;
+    const endpoint = type === "movie" ? "/discover/movie" : "/discover/tv";
+    const params: Record<string, string | number | boolean> = { page };
+
+    if (genreIds.length > 0) {
+      params.with_genres = genreIds.join("|");
+    }
+    if (years.length === 1) {
+      if (type === "movie") params.primary_release_year = years[0];
+      else params.first_air_date_year = years[0];
+    } else if (years.length > 1) {
+      const minYear = Math.min(...years);
+      const maxYear = Math.max(...years);
+      if (type === "movie") {
+        params["primary_release_date.gte"] = `${minYear}-01-01`;
+        params["primary_release_date.lte"] = `${maxYear}-12-31`;
+      } else {
+        params["first_air_date.gte"] = `${minYear}-01-01`;
+        params["first_air_date.lte"] = `${maxYear}-12-31`;
+      }
+    }
+    if (countries.length > 0) {
+      params.with_origin_country = countries.join("|");
+    }
+
+    if (sort === "rating") {
+      params.sort_by = "vote_average.desc";
+      params["vote_count.gte"] = 150;
+    } else if (sort === "newest") {
+      params.sort_by = type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+      params["vote_count.gte"] = 30;
+    } else if (sort === "title") {
+      params.sort_by = type === "movie" ? "title.asc" : "name.asc";
+      params["vote_count.gte"] = 50;
+    } else {
+      params.sort_by = "popularity.desc";
+    }
+
+    const data = await this.fetchFromTMDB<{ results: any[] }>(endpoint, params);
+    if (!data?.results) return [];
+    return data.results.map((r) =>
+      type === "movie" ? mapTMDBMovieToMediaItem(r) : mapTMDBTVToMediaItem(r)
+    );
+  }
+
   async getMovie(id: number): Promise<MediaItem | null> {
     const data = await this.fetchFromTMDB<TMDBMovieRaw>(`/movie/${id}`, {
       append_to_response: "credits",
@@ -184,10 +237,12 @@ export class TMDBClient {
     );
   }
 
-  async getByNetwork(networkId: number, page = 1): Promise<MediaItem[]> {
+  async getByNetwork(networkId: number | string, page = 1): Promise<MediaItem[]> {
     const data = await this.fetchFromTMDB<{ results: TMDBTVRaw[] }>("/discover/tv", {
       with_networks: networkId,
       sort_by: "popularity.desc",
+      "vote_count.gte": 150,
+      without_genres: "10767,10763",
       page,
     });
     return (data?.results || []).map(mapTMDBTVToMediaItem);
@@ -198,7 +253,9 @@ export class TMDBClient {
     const data = await this.fetchFromTMDB<{ results: any[] }>(endpoint, {
       with_watch_providers: providerId,
       watch_region: "US",
+      with_watch_monetization_types: "flatrate",
       sort_by: "popularity.desc",
+      "vote_count.gte": 100,
       page,
     });
     if (!data?.results) return [];
@@ -208,21 +265,47 @@ export class TMDBClient {
   }
 
   async getPersonDetails(personId: number) {
-    const data = await this.fetchFromTMDB<any>(`/person/${personId}`, {
+    type TMDBCombinedCredit = (TMDBMovieRaw | TMDBTVRaw) & {
+      media_type?: string;
+      job?: string;
+    };
+
+    const data = await this.fetchFromTMDB<{
+      id: number;
+      name: string;
+      biography?: string;
+      birthday?: string;
+      place_of_birth?: string;
+      profile_path?: string | null;
+      known_for_department?: string;
+      combined_credits?: {
+        crew?: TMDBCombinedCredit[];
+        cast?: TMDBCombinedCredit[];
+      };
+    }>(`/person/${personId}`, {
       append_to_response: "combined_credits",
     });
     if (!data) return null;
 
     const isDirector = data.known_for_department === "Directing";
 
+    const toUniqueMediaItems = (credits: TMDBCombinedCredit[]): MediaItem[] => {
+      const mapped = credits
+        .filter((c) => Boolean(c.poster_path || c.backdrop_path))
+        .map((c) =>
+          c.media_type === "movie"
+            ? mapTMDBMovieToMediaItem(c as TMDBMovieRaw)
+            : mapTMDBTVToMediaItem(c as TMDBTVRaw)
+        );
+      return mapped.filter((v, i, a) => a.findIndex((t) => t.id === v.id) === i);
+    };
+
     // Directing credits (where job is Director)
-    const directedList: MediaItem[] = (data.combined_credits?.crew || [])
-      .filter((c: any) => c.job === "Director" && (c.poster_path || c.backdrop_path))
+    const directedList = toUniqueMediaItems(
+      (data.combined_credits?.crew || []).filter((c) => c.job === "Director")
+    );
     // Cast / Acting credits
-    const castList: MediaItem[] = (data.combined_credits?.cast || [])
-      .filter((c: any) => c.poster_path || c.backdrop_path)
-      .map((c: any) => (c.media_type === "movie" ? mapTMDBMovieToMediaItem(c) : mapTMDBTVToMediaItem(c)))
-      .filter((v: any, i: number, a: any[]) => a.findIndex((t) => t.id === v.id) === i);
+    const castList = toUniqueMediaItems(data.combined_credits?.cast || []);
 
     return {
       id: data.id,

@@ -88,6 +88,7 @@ import { tmdbProvider } from "../tmdb/provider";
 import { vidyProvider } from "../vidy/provider";
 import { vidRiftProvider } from "../vidrift/provider";
 import { atlanticProvider } from "../atlantic/provider";
+import { discoveredEmbedProviders } from "../embeds/providers";
 
 providerRegistry.register(aniListProvider);
 providerRegistry.register(tmdbProvider);
@@ -95,6 +96,7 @@ providerRegistry.register(debridProvider);
 providerRegistry.register(vidyProvider);
 providerRegistry.register(vidRiftProvider);
 providerRegistry.register(atlanticProvider);
+discoveredEmbedProviders.forEach((p) => providerRegistry.register(p));
 providerRegistry.register(videasyProvider);
 providerRegistry.register(vidlinkProvider);
 providerRegistry.register(vidkingProvider);
