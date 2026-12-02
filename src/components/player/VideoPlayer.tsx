@@ -56,6 +56,9 @@ function buildResumedEmbedUrl(
       parsed.searchParams.delete("startAt");
       parsed.searchParams.delete("t");
       parsed.searchParams.delete("time");
+      parsed.searchParams.delete("startTime");
+      parsed.searchParams.delete("start");
+      parsed.searchParams.delete("continueprompt");
       if (prov === "vidlink") {
         parsed.searchParams.delete("player");
       }
@@ -72,19 +75,71 @@ function buildResumedEmbedUrl(
       parsed.searchParams.delete("t");
       parsed.searchParams.delete("progress");
       parsed.searchParams.delete("time");
-    } else if (prov === "vidfast") {
-      parsed.searchParams.set("startAt", String(sec));
+    } else if (prov === "vidrift" || prov === "atlantic") {
+      // VidRift ignores URL time params and resumes via postMessage (`vidrift:resume`).
+      // Atlantic only supports ?lang= in URL; keep both URLs clean.
+      return rawUrl;
+    } else if (prov === "cinesrc") {
+      // CineSrc ignores initial t/time unless continueprompt=false disables its internal prompt.
       parsed.searchParams.set("t", String(sec));
-      parsed.searchParams.set("progress", String(sec));
+      parsed.searchParams.set("continueprompt", "false");
+    } else if (prov === "autoembed") {
+      // SmashyStream reads `startTime` in seconds.
+      parsed.searchParams.set("startTime", String(sec));
+    } else if (
+      prov === "vidfast" ||
+      prov === "vidbolt" ||
+      prov === "vidora" ||
+      prov === "vidup" ||
+      prov === "vidqueen" ||
+      prov === "vidgold" ||
+      prov === "vidmario"
+    ) {
+      parsed.searchParams.set("startAt", String(sec));
     } else {
+      parsed.searchParams.set("startAt", String(sec));
       parsed.searchParams.set("t", String(sec));
       parsed.searchParams.set("progress", String(sec));
-      parsed.searchParams.set("startAt", String(sec));
       parsed.searchParams.set("time", String(sec));
+      parsed.searchParams.set("startTime", String(sec));
     }
     return parsed.toString();
   } catch {
     return rawUrl;
+  }
+}
+
+function sendEmbedResumeMessage(
+  iframe: HTMLIFrameElement | null,
+  provider: string,
+  seconds: number
+) {
+  const win = iframe?.contentWindow;
+  const sec = Math.max(0, Math.floor(seconds));
+  if (!win || sec <= 0) return;
+
+  const prov = provider.toLowerCase();
+  try {
+    if (prov === "vidrift") {
+      win.postMessage({ type: "vidrift:resume", currentTime: sec }, "*");
+    } else if (prov === "cinesrc") {
+      win.postMessage({ type: "cinesrc:command", command: "seek", args: [sec] }, "*");
+    } else if (prov === "vidfast" || prov === "vidup") {
+      win.postMessage({ command: "seek", time: sec }, "*");
+    } else if (
+      prov === "vidbolt" ||
+      prov === "vidqueen" ||
+      prov === "vidgold" ||
+      prov === "vidmario" ||
+      prov === "cinezo" ||
+      prov === "vidcine"
+    ) {
+      win.postMessage({ type: "seek", time: sec }, "*");
+    } else if (prov === "vidking") {
+      win.postMessage({ method: "seek", value: sec }, "*");
+    }
+  } catch {
+    // Ignore cross-origin postMessage restrictions
   }
 }
 
@@ -116,10 +171,12 @@ export function VideoPlayer({
   episodesLoading = false,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const controlsTimerRef = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const sourceMenuRef = useRef<HTMLDivElement>(null);
+  const resumeTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const {
     isPlaying, currentTime, duration, volume, isMuted,
@@ -176,9 +233,13 @@ export function VideoPlayer({
   const mountedAtRef = useRef<number>(Date.now());
   useEffect(() => {
     mountedAtRef.current = Date.now();
+    return () => {
+      resumeTimersRef.current.forEach((t) => clearTimeout(t));
+      resumeTimersRef.current = [];
+    };
   }, [effectiveEmbedUrl, currentEpisodeId, restartNonce, resumeNonce]);
 
-  // ---- PostMessage listener for Videasy & Vidking iframe progress tracking ----
+  // ---- PostMessage listener for iframe progress tracking & ready seek hooks ----
   useEffect(() => {
     if (!isExternalEmbed) return;
 
@@ -186,17 +247,31 @@ export function VideoPlayer({
       try {
         const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (data && typeof data === "object") {
+          if (data.type === "cinesrc:ready" && effectiveResumeSeconds > 0 && stream) {
+            sendEmbedResumeMessage(iframeRef.current, stream.provider, effectiveResumeSeconds);
+          }
+
           let cur: number | undefined;
           let dur: number | undefined;
           let prog: number | undefined;
 
-          // 1. Vidking event: { type: "PLAYER_EVENT", data: { event: "timeupdate", currentTime: 120, duration: 7200, progress: 1.6 } }
+          // 1. Vidking / VidLink / VidQueen / VidFast / VidBolt / Vidora / VidUp PLAYER_EVENT
           if (data.type === "PLAYER_EVENT" && data.data) {
             cur = data.data.currentTime;
             dur = data.data.duration;
             prog = data.data.progress;
           }
-          // 2. Videasy event: { timestamp: 120, duration: 7200, progress: 1.6 }
+          // 2. CineSrc / VidRift live progress events
+          else if (
+            (data.type === "cinesrc:timeupdate" ||
+              data.type === "cinesrc:seeking" ||
+              data.type === "vidrift:progress") &&
+            data.currentTime !== undefined
+          ) {
+            cur = data.currentTime;
+            dur = data.duration;
+          }
+          // 3. Videasy / Vidy event: { timestamp: 120, duration: 7200, progress: 1.6 }
           else if (data.timestamp !== undefined && data.duration !== undefined) {
             cur = data.timestamp;
             dur = data.duration;
@@ -220,7 +295,7 @@ export function VideoPlayer({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isExternalEmbed, effectiveResumeSeconds, setCurrentTime, setDuration, onTimeUpdate]);
+  }, [isExternalEmbed, effectiveResumeSeconds, stream, setCurrentTime, setDuration, onTimeUpdate]);
 
   // ---- HLS setup for direct video ----
   useEffect(() => {
@@ -844,6 +919,9 @@ export function VideoPlayer({
     setActivatedStreamResumeKey(currentStreamResumeKey);
     onResumeAccept?.();
 
+    resumeTimersRef.current.forEach((t) => clearTimeout(t));
+    resumeTimersRef.current = [];
+
     if (!isExternalEmbed && videoRef.current) {
       const vid = videoRef.current;
       const target = startAt;
@@ -861,7 +939,17 @@ export function VideoPlayer({
         );
       }
     } else {
-      setResumeNonce((n) => n + 1);
+      const prov = stream.provider.toLowerCase();
+      if (prov === "vidrift") {
+        // VidRift seeks smoothly in-place via postMessage without needing an iframe reload
+        sendEmbedResumeMessage(iframeRef.current, stream.provider, startAt);
+        resumeTimersRef.current.push(
+          setTimeout(() => sendEmbedResumeMessage(iframeRef.current, stream.provider, startAt), 250),
+          setTimeout(() => sendEmbedResumeMessage(iframeRef.current, stream.provider, startAt), 900)
+        );
+      } else {
+        setResumeNonce((n) => n + 1);
+      }
     }
   };
 
@@ -1026,8 +1114,14 @@ export function VideoPlayer({
         <div className="w-full h-full flex-1 relative bg-black">
           {renderResumeToast()}
           <iframe
+            ref={iframeRef}
             key={`${currentEpisodeId || "movie"}-${effectiveEmbedUrl}-${restartNonce}-${resumeNonce}`}
             src={effectiveEmbedUrl}
+            onLoad={() => {
+              if (effectiveResumeSeconds > 0 && stream) {
+                sendEmbedResumeMessage(iframeRef.current, stream.provider, effectiveResumeSeconds);
+              }
+            }}
             className="w-full h-full border-0 absolute inset-0"
             allowFullScreen={true}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen *"
