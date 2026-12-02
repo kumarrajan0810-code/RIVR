@@ -39,7 +39,7 @@ export function EpisodeCard({
 
   const watchHref =
     progress && progress.position > 0
-      ? `/watch/${episode.seriesId}?episode=${episode.id}&t=${Math.floor(progress.position)}`
+      ? `/watch/${episode.seriesId}?episode=${episode.id}&t=${Math.floor(progress.position)}${progress.provider ? `&server=${encodeURIComponent(progress.provider)}` : ""}`
       : `/watch/${episode.seriesId}?episode=${episode.id}`;
 
   const airDateLabel = formatAirDate(episode.airDate);

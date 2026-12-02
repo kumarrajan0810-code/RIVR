@@ -72,7 +72,7 @@ export function HeroSection({ items, onAddToList, isInWatchlist }: HeroSectionPr
   const savedProgress = savedItem?.progress;
   const hasSavedProgress = Boolean(savedProgress && savedProgress.position > 0);
   const watchHref = hasSavedProgress
-    ? `/watch/${item.id}?${savedProgress?.episodeId ? `episode=${encodeURIComponent(savedProgress.episodeId)}&` : ""}t=${Math.floor(savedProgress!.position)}`
+    ? `/watch/${item.id}?${savedProgress?.episodeId ? `episode=${encodeURIComponent(savedProgress.episodeId)}&` : ""}t=${Math.floor(savedProgress!.position)}${savedProgress?.provider ? `&server=${encodeURIComponent(savedProgress.provider)}` : ""}`
     : `/watch/${item.id}`;
   const watchCtaLabel = hasSavedProgress
     ? savedProgress?.seasonNumber && savedProgress?.episodeNumber

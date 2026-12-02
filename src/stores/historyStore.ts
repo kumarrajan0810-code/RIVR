@@ -98,6 +98,9 @@ export const useHistoryStore = create<HistoryState>()(
         if (progress.position > 0) {
           params.set("t", Math.floor(progress.position).toString());
         }
+        if (progress.provider) {
+          params.set("server", progress.provider);
+        }
         const query = params.toString();
         return query ? `/watch/${item.id}?${query}` : `/watch/${item.id}`;
       },

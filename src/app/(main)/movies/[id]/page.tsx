@@ -67,7 +67,7 @@ export default function MovieDetailPage() {
   const savedProgress = getProgress(movie.id);
   const hasProgress = Boolean(savedProgress && savedProgress.position > 0);
   const playHref = hasProgress
-    ? `/watch/${movie.id}?t=${Math.floor(savedProgress!.position)}`
+    ? `/watch/${movie.id}?t=${Math.floor(savedProgress!.position)}${savedProgress?.provider ? `&server=${encodeURIComponent(savedProgress.provider)}` : ""}`
     : `/watch/${movie.id}`;
   const playLabel = hasProgress ? "Resume Movie" : "Watch Now";
   const resumeMinutes = hasProgress

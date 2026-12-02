@@ -78,7 +78,7 @@ export default function AnimeDetailPage() {
   const playHref = hasProgress
     ? `/watch/${anime.id}?episode=${encodeURIComponent(
         savedProgress!.episodeId || defaultEpisodeId
-      )}&t=${Math.floor(savedProgress!.position || 0)}`
+      )}&t=${Math.floor(savedProgress!.position || 0)}${savedProgress?.provider ? `&server=${encodeURIComponent(savedProgress.provider)}` : ""}`
     : `/watch/${anime.id}?episode=${encodeURIComponent(defaultEpisodeId)}`;
 
   const playLabel = hasProgress

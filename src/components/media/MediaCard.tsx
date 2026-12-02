@@ -52,7 +52,7 @@ export function MediaCard({
         : `/tv/${item.id}`;
 
   const watchHref = progress
-    ? `/watch/${item.id}?${progress.episodeId ? `episode=${encodeURIComponent(progress.episodeId)}&` : ""}t=${Math.floor(progress.position || 0)}`
+    ? `/watch/${item.id}?${progress.episodeId ? `episode=${encodeURIComponent(progress.episodeId)}&` : ""}t=${Math.floor(progress.position || 0)}${progress.provider ? `&server=${encodeURIComponent(progress.provider)}` : ""}`
     : detailHref;
 
   const targetHref = progress && directResume ? watchHref : detailHref;

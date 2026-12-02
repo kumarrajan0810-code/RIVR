@@ -193,6 +193,7 @@ export interface WatchProgress {
   percentage: number;
   lastWatched: string; // ISO date
   completed: boolean;
+  provider?: string;
 }
 
 // ===== Watchlist Item =====

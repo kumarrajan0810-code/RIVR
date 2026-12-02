@@ -103,7 +103,7 @@ export default function SeriesDetailPage() {
   const playHref = hasProgress
     ? `/watch/${series.id}?episode=${encodeURIComponent(
         savedProgress!.episodeId || defaultEpisodeId
-      )}&t=${Math.floor(savedProgress!.position || 0)}`
+      )}&t=${Math.floor(savedProgress!.position || 0)}${savedProgress?.provider ? `&server=${encodeURIComponent(savedProgress.provider)}` : ""}`
     : `/watch/${series.id}?episode=${encodeURIComponent(defaultEpisodeId)}`;
 
   const playLabel = hasProgress

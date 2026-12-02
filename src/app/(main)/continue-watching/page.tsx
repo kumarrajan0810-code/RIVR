@@ -15,6 +15,18 @@ export default function ContinueWatchingPage() {
 
   useEffect(() => {
     setHasMounted(true);
+
+    const syncHistory = () => {
+      useHistoryStore.persist.rehydrate();
+    };
+    window.addEventListener("focus", syncHistory);
+    window.addEventListener("pageshow", syncHistory);
+    window.addEventListener("storage", syncHistory);
+    return () => {
+      window.removeEventListener("focus", syncHistory);
+      window.removeEventListener("pageshow", syncHistory);
+      window.removeEventListener("storage", syncHistory);
+    };
   }, []);
 
   return (
@@ -44,7 +56,7 @@ export default function ContinueWatchingPage() {
                   ? "Movie"
                   : null;
 
-            const resumeUrl = `/watch/${item.id}?${progress.episodeId ? `episode=${encodeURIComponent(progress.episodeId)}&` : ""}t=${Math.floor(progress.position || 0)}`;
+            const resumeUrl = `/watch/${item.id}?${progress.episodeId ? `episode=${encodeURIComponent(progress.episodeId)}&` : ""}t=${Math.floor(progress.position || 0)}${progress.provider ? `&server=${encodeURIComponent(progress.provider)}` : ""}`;
 
             const detailHref =
               item.type === MediaType.MOVIE

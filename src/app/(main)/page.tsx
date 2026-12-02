@@ -34,6 +34,18 @@ export default function HomePage() {
 
   useEffect(() => {
     setHasMounted(true);
+
+    const syncHistory = () => {
+      useHistoryStore.persist.rehydrate();
+    };
+    window.addEventListener("focus", syncHistory);
+    window.addEventListener("pageshow", syncHistory);
+    window.addEventListener("storage", syncHistory);
+    return () => {
+      window.removeEventListener("focus", syncHistory);
+      window.removeEventListener("pageshow", syncHistory);
+      window.removeEventListener("storage", syncHistory);
+    };
   }, []);
 
   useEffect(() => {

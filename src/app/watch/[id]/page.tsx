@@ -19,6 +19,35 @@ import { parseEpisodeInfo } from "@/lib/utils";
 import { MediaType, type Stream, type MediaItem, type Episode } from "@/providers/core/types";
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
+const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
+
+function getMediaProviderKey(mediaId: string): string {
+  return `revara_preferred_provider_${mediaId}`;
+}
+
+function readStoredProvider(mediaId: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return (
+      localStorage.getItem(getMediaProviderKey(mediaId)) ||
+      sessionStorage.getItem(getMediaProviderKey(mediaId)) ||
+      localStorage.getItem(GLOBAL_PROVIDER_KEY) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function saveExplicitProvider(mediaId: string, provider: string) {
+  if (typeof window === "undefined" || !provider) return;
+  try {
+    localStorage.setItem(getMediaProviderKey(mediaId), provider);
+    localStorage.setItem(GLOBAL_PROVIDER_KEY, provider);
+    sessionStorage.setItem(getMediaProviderKey(mediaId), provider);
+  } catch {}
+}
+
 export default function WatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -36,35 +65,26 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   const [currentStream, setCurrentStream] = useState<Stream | null>(null);
   const [loadedStreamKey, setLoadedStreamKey] = useState<string>("");
 
-  // Preferred server/provider lock for this series (persists during the session)
+  // Explicit user-selected source preference (persists across back navigation, replays, and tabs)
   const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
     if (serverParam) return serverParam;
-    if (typeof window !== "undefined") {
-      try {
-        return sessionStorage.getItem(`revara_preferred_provider_${id}`) || null;
-      } catch {
-        return null;
-      }
-    }
-    return null;
+    return readStoredProvider(id);
   });
 
   const preferredProviderRef = useRef<string | null>(preferredProvider);
   const lastLiveReportRef = useRef<number>(0);
+  const latestPositionRef = useRef<number>(0);
+  const lastTickWallTimeRef = useRef<number>(Date.now());
   useEffect(() => {
     preferredProviderRef.current = preferredProvider;
   }, [preferredProvider]);
 
-  // Synchronize serverParam if present in URL
+  // Keep local preference synced if URL explicitly carries ?server=
   useEffect(() => {
     if (serverParam && serverParam !== preferredProvider) {
       setPreferredProvider(serverParam);
       preferredProviderRef.current = serverParam;
-      if (typeof window !== "undefined") {
-        try {
-          sessionStorage.setItem(`revara_preferred_provider_${id}`, serverParam);
-        } catch {}
-      }
+      saveExplicitProvider(id, serverParam);
     }
   }, [serverParam, id, preferredProvider]);
 
@@ -259,11 +279,34 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     setPreferredProvider(stream.provider);
     preferredProviderRef.current = stream.provider;
     setCurrentStream(stream);
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem(`revara_preferred_provider_${id}`, stream.provider);
-      } catch {}
+    saveExplicitProvider(id, stream.provider);
+
+    const preservedPos = Math.max(0, Math.floor(latestPositionRef.current || startAt || 0));
+    if (media && streamMatchesEpisode) {
+      const existing = getProgress(id, episodeId);
+      const totalDur = existing?.duration || estimatedRuntimeSeconds;
+      const pct =
+        preservedPos > 0
+          ? Math.min(Math.max(Math.round((preservedPos / totalDur) * 100), 1), 90)
+          : 1;
+      recordProgress(media, {
+        mediaId: id,
+        episodeId,
+        ...epMeta,
+        position: preservedPos,
+        duration: totalDur,
+        percentage: pct,
+        provider: stream.provider,
+        lastWatched: new Date().toISOString(),
+        completed: false,
+      });
     }
+
+    const params = new URLSearchParams();
+    if (episodeId) params.set("episode", episodeId);
+    params.set("server", stream.provider);
+    params.set("t", String(preservedPos));
+    router.replace(`/watch/${id}?${params.toString()}`);
   };
 
   // Load streams whenever episodeId changes, keeping user's chosen server fixed
@@ -298,12 +341,15 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
 
       setAvailableStreams(streams);
 
-      // Check if user has a locked / preferred provider for this series
+      // Preserve user's explicit source selection across reloads, back navigation, and episodes
+      const epSavedProvider = getProgress(id, episodeId)?.provider;
+      const seriesSavedProvider = getProgress(id)?.provider;
       const target =
+        serverParam ||
         preferredProviderRef.current ||
-        (typeof window !== "undefined"
-          ? sessionStorage.getItem(`revara_preferred_provider_${id}`)
-          : null);
+        readStoredProvider(id) ||
+        epSavedProvider ||
+        seriesSavedProvider;
 
       let matchedStream: Stream | undefined;
       if (target) {
@@ -316,14 +362,9 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       setCurrentStream(chosenStream);
       setLoadedStreamKey(requestKey);
 
-      if (chosenStream && !target) {
+      if (chosenStream && target && matchedStream) {
         preferredProviderRef.current = chosenStream.provider;
         setPreferredProvider(chosenStream.provider);
-        if (typeof window !== "undefined") {
-          try {
-            sessionStorage.setItem(`revara_preferred_provider_${id}`, chosenStream.provider);
-          } catch {}
-        }
       }
     }
 
@@ -331,7 +372,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     return () => {
       active = false;
     };
-  }, [id, episodeId, media, debridApiKey]);
+  }, [id, episodeId, media, debridApiKey, serverParam]);
 
   const isStreamPending = loadedStreamKey !== activeStreamKey;
   const streamMatchesEpisode = !isStreamPending && Boolean(currentStream);
@@ -344,9 +385,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
     lastLiveReportRef.current = 0;
+    lastTickWallTimeRef.current = Date.now();
     const totalDur = estimatedRuntimeSeconds;
     const existing = getProgress(id, episodeId);
     const initialPos = startAt > 0 ? startAt : existing?.position || 0;
+    latestPositionRef.current = initialPos;
     const initialPct =
       initialPos > 0 ? Math.min(Math.max(Math.round((initialPos / totalDur) * 100), 1), 94) : 1;
 
@@ -357,21 +400,30 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       position: initialPos,
       duration: totalDur,
       percentage: initialPct,
+      provider: currentStream?.provider || preferredProviderRef.current || undefined,
       lastWatched: new Date().toISOString(),
       completed: false,
     });
   }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
-  // Continuous fallback tracker while active episode stream is playing
+  // Continuous fast sync while active episode stream is playing (every 2s)
   useEffect(() => {
     if (!media || !streamMatchesEpisode) return;
     const interval = setInterval(() => {
+      const now = Date.now();
       // Avoid overriding when iframe/video emitted a live timeupdate recently
-      if (Date.now() - lastLiveReportRef.current < 4500) return;
+      if (now - lastLiveReportRef.current < 3500) {
+        lastTickWallTimeRef.current = now;
+        return;
+      }
+
+      const elapsedSec = Math.max(1, Math.round((now - lastTickWallTimeRef.current) / 1000));
+      lastTickWallTimeRef.current = now;
 
       const current = getProgress(id, episodeId);
-      const basePos = current?.position ?? startAt ?? 0;
-      const newPos = basePos + 5;
+      const basePos = Math.max(latestPositionRef.current, current?.position ?? startAt ?? 0);
+      const newPos = basePos + elapsedSec;
+      latestPositionRef.current = newPos;
       const totalDur = current?.duration || estimatedRuntimeSeconds;
       const newPct = Math.min(Math.max(Math.round((newPos / totalDur) * 100), 1), 90);
 
@@ -382,17 +434,66 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         position: newPos,
         duration: totalDur,
         percentage: newPct,
+        provider: currentStream?.provider || preferredProviderRef.current || undefined,
         lastWatched: new Date().toISOString(),
         completed: false,
       });
-    }, 5000);
+    }, 2000);
 
     return () => clearInterval(interval);
   }, [media, id, episodeId, startAt, streamMatchesEpisode, estimatedRuntimeSeconds]);
 
+  const flushCurrentProgress = () => {
+    if (!media || !streamMatchesEpisode) return;
+    const now = Date.now();
+    const current = getProgress(id, episodeId);
+    let finalPos = Math.max(latestPositionRef.current, current?.position ?? startAt ?? 0);
+
+    // Add elapsed seconds since last tick when embed does not emit live postMessage timeupdates
+    if (now - lastLiveReportRef.current >= 3500) {
+      const extraSec = Math.floor((now - lastTickWallTimeRef.current) / 1000);
+      if (extraSec > 0 && extraSec < 60) {
+        finalPos += extraSec;
+      }
+    }
+    lastTickWallTimeRef.current = now;
+    latestPositionRef.current = finalPos;
+
+    const totalDur = current?.duration || estimatedRuntimeSeconds;
+    const pct = Math.min(Math.max(Math.round((finalPos / totalDur) * 100), 1), 90);
+    recordProgress(media, {
+      mediaId: id,
+      episodeId,
+      ...epMeta,
+      position: Math.floor(finalPos),
+      duration: totalDur,
+      percentage: pct,
+      provider: currentStream?.provider || preferredProviderRef.current || undefined,
+      lastWatched: new Date().toISOString(),
+      completed: pct >= 90,
+    });
+  };
+
+  // Flush progress on browser back, unmount, or tab leave so Continue Watching updates instantly
+  const flushRef = useRef(flushCurrentProgress);
+  useEffect(() => {
+    flushRef.current = flushCurrentProgress;
+  });
+
+  useEffect(() => {
+    const handleLeave = () => flushRef.current();
+    window.addEventListener("pagehide", handleLeave);
+    return () => {
+      window.removeEventListener("pagehide", handleLeave);
+      flushRef.current();
+    };
+  }, []);
+
   const handleTimeUpdate = (currentTime: number, duration: number, progressPct?: number) => {
     if (duration <= 0 || !media || !streamMatchesEpisode) return;
     lastLiveReportRef.current = Date.now();
+    lastTickWallTimeRef.current = Date.now();
+    latestPositionRef.current = Math.floor(currentTime);
     const percentage = progressPct !== undefined ? progressPct : Math.round((currentTime / duration) * 100);
     recordProgress(media, {
       mediaId: id,
@@ -401,14 +502,17 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       position: Math.floor(currentTime),
       duration: Math.floor(duration),
       percentage,
+      provider: currentStream?.provider || preferredProviderRef.current || undefined,
       lastWatched: new Date().toISOString(),
       completed: percentage >= 90,
     });
   };
 
   const handleStartOver = () => {
+    latestPositionRef.current = 0;
+    lastTickWallTimeRef.current = Date.now();
     if (media) {
-      const totalDur = (media.runtime || 120) * 60;
+      const totalDur = estimatedRuntimeSeconds;
       recordProgress(media, {
         mediaId: id,
         episodeId,
@@ -416,6 +520,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         position: 0,
         duration: totalDur,
         percentage: 1,
+        provider: currentStream?.provider || preferredProviderRef.current || undefined,
         lastWatched: new Date().toISOString(),
         completed: false,
       });
@@ -426,6 +531,11 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
     if (currentServer) params.set("server", currentServer);
     params.set("t", "0");
     router.replace(`/watch/${id}?${params.toString()}`);
+  };
+
+  const handleBack = () => {
+    flushCurrentProgress();
+    router.back();
   };
 
   // Build player subtitle
@@ -448,7 +558,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
       startAt={startAt}
       onStartOver={handleStartOver}
       onTimeUpdate={handleTimeUpdate}
-      onBack={() => router.back()}
+      onBack={handleBack}
       autoPlay
       episodes={media?.type !== MediaType.MOVIE ? seasonEpisodes : []}
       currentEpisodeId={episodeId}
