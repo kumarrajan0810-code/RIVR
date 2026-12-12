@@ -114,6 +114,8 @@ export interface Episode {
 
 // ===== Stream =====
 
+export type ProviderHealthStatus = "fast" | "moderate" | "slow" | "down";
+
 export interface Stream {
   id: string;
   title: string;
@@ -126,6 +128,8 @@ export interface Stream {
   isHls: boolean;
   provider: string;
   headers?: Record<string, string>;
+  healthStatus?: ProviderHealthStatus;
+  latencyMs?: number;
 }
 
 export interface AudioTrack {

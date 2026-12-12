@@ -892,15 +892,56 @@ export function VideoPlayer({
                       </span>
                       <span className="truncate">{s.title}</span>
                     </span>
-                    <span
-                      className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded uppercase font-mono font-bold shrink-0",
-                        isSelected
-                          ? "bg-white/[0.12] text-[#E2B788]"
-                          : "bg-white/[0.05] text-zinc-400"
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {s.healthStatus && (
+                        <span
+                          className={cn(
+                            "text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded flex items-center gap-1",
+                            s.healthStatus === "fast"
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : s.healthStatus === "moderate"
+                                ? "bg-sky-500/15 text-sky-300"
+                                : s.healthStatus === "slow"
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "bg-red-500/15 text-red-300"
+                          )}
+                          title={
+                            s.latencyMs !== undefined
+                              ? `Live probe: ${(s.latencyMs / 1000).toFixed(2)}s (${s.healthStatus})`
+                              : s.healthStatus
+                          }
+                        >
+                          <span
+                            className={cn(
+                              "w-1.5 h-1.5 rounded-full",
+                              s.healthStatus === "fast"
+                                ? "bg-emerald-400"
+                                : s.healthStatus === "moderate"
+                                  ? "bg-sky-400"
+                                  : s.healthStatus === "slow"
+                                    ? "bg-amber-400"
+                                    : "bg-red-400"
+                            )}
+                          />
+                          {s.healthStatus === "down"
+                            ? "Offline"
+                            : s.healthStatus === "slow"
+                              ? "Slow"
+                              : s.latencyMs !== undefined
+                                ? `${(s.latencyMs / 1000).toFixed(1)}s`
+                                : "Fast"}
+                        </span>
                       )}
-                    >
-                      {s.provider}
+                      <span
+                        className={cn(
+                          "text-[10px] px-1.5 py-0.5 rounded uppercase font-mono font-bold",
+                          isSelected
+                            ? "bg-white/[0.12] text-[#E2B788]"
+                            : "bg-white/[0.05] text-zinc-400"
+                        )}
+                      >
+                        {s.provider}
+                      </span>
                     </span>
                   </button>
                 );

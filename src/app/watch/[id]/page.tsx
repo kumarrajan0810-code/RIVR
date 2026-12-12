@@ -15,10 +15,152 @@ import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useUserStore } from "@/stores/userStore";
 import { parseEpisodeInfo } from "@/lib/utils";
-import { MediaType, type Stream, type MediaItem, type Episode } from "@/providers/core/types";
+import { MediaType, type Stream, type MediaItem, type Episode, type ProviderHealthStatus } from "@/providers/core/types";
+import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/health";
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
+const HEALTH_CACHE_KEY = "revara_provider_health_v1";
+const HEALTH_CACHE_TTL_MS = 180_000;
+const BROWSER_PROBE_TIMEOUT_MS = 2_200;
+
+interface CachedHealthEntry {
+  status: ProviderHealthStatus;
+  latencyMs: number;
+}
+
+const STATUS_RANK: Record<ProviderHealthStatus, number> = {
+  fast: 0,
+  moderate: 1,
+  slow: 2,
+  down: 3,
+};
+
+async function probeUrlNoCors(url: string): Promise<{ ok: boolean; latencyMs: number }> {
+  const started = Date.now();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), BROWSER_PROBE_TIMEOUT_MS);
+    await fetch(url, {
+      method: "GET",
+      mode: "no-cors",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return { ok: true, latencyMs: Date.now() - started };
+  } catch {
+    return { ok: false, latencyMs: Date.now() - started };
+  }
+}
+
+async function probeProvidersInBrowser(): Promise<Record<string, CachedHealthEntry> | null> {
+  const entries = await Promise.all(
+    PROVIDER_PROBE_TARGETS.map(async (target) => {
+      const [embedRes, backendRes] = await Promise.all([
+        probeUrlNoCors(target.url),
+        target.backendUrl ? probeUrlNoCors(target.backendUrl) : Promise.resolve(null),
+      ]);
+      const ok = backendRes ? embedRes.ok && backendRes.ok : embedRes.ok;
+      const latencyMs = backendRes
+        ? Math.max(embedRes.latencyMs, backendRes.latencyMs)
+        : embedRes.latencyMs;
+      return {
+        provider: target.provider,
+        status: classifyProviderLatency(ok, latencyMs),
+        latencyMs,
+        ok,
+      };
+    })
+  );
+
+  if (!entries.some((e) => e.ok)) return null;
+
+  const healthMap: Record<string, CachedHealthEntry> = {};
+  for (const entry of entries) {
+    healthMap[entry.provider] = { status: entry.status, latencyMs: entry.latencyMs };
+  }
+  return healthMap;
+}
+
+async function fetchProviderHealth(): Promise<Record<string, CachedHealthEntry> | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(HEALTH_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { checkedAt: number; health: Record<string, CachedHealthEntry> };
+      if (parsed?.health && Date.now() - parsed.checkedAt < HEALTH_CACHE_TTL_MS) {
+        return parsed.health;
+      }
+    }
+  } catch {}
+
+  let resolvedHealth: Record<string, CachedHealthEntry> | null = null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2400);
+    const res = await fetch("/api/providers/health", { signal: controller.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        checkedAt: number;
+        health?: Record<string, CachedHealthEntry> | null;
+      };
+      if (data?.health && Object.values(data.health).some((h) => h.status !== "down")) {
+        resolvedHealth = data.health;
+      }
+    }
+  } catch {}
+
+  if (!resolvedHealth) {
+    resolvedHealth = await probeProvidersInBrowser();
+  }
+
+  if (resolvedHealth) {
+    try {
+      sessionStorage.setItem(
+        HEALTH_CACHE_KEY,
+        JSON.stringify({ checkedAt: Date.now(), health: resolvedHealth })
+      );
+    } catch {}
+  }
+
+  return resolvedHealth;
+}
+
+function rankStreamsByHealth(
+  streams: Stream[],
+  health: Record<string, CachedHealthEntry> | null
+): Stream[] {
+  const enriched = streams.map((s) => {
+    const entry = health?.[s.provider];
+    return entry
+      ? { ...s, healthStatus: entry.status, latencyMs: entry.latencyMs }
+      : s;
+  });
+
+  if (!health) return enriched;
+
+  return enriched
+    .map((stream, index) => ({ stream, index }))
+    .sort((a, b) => {
+      // Keep zero-buffer Debrid CDN streams at the top whenever available
+      const aDebrid = a.stream.provider === "debrid" ? 0 : 1;
+      const bDebrid = b.stream.provider === "debrid" ? 0 : 1;
+      if (aDebrid !== bDebrid) return aDebrid - bDebrid;
+
+      const aRank = a.stream.healthStatus ? STATUS_RANK[a.stream.healthStatus] : 1;
+      const bRank = b.stream.healthStatus ? STATUS_RANK[b.stream.healthStatus] : 1;
+      if (aRank !== bRank) return aRank - bRank;
+
+      const aLat = a.stream.latencyMs ?? 5000;
+      const bLat = b.stream.latencyMs ?? 5000;
+      if (aLat !== bLat) return aLat - bLat;
+
+      return a.index - b.index;
+    })
+    .map((item) => item.stream);
+}
 
 function getMediaProviderKey(mediaId: string): string {
   return `revara_preferred_provider_${mediaId}`;
@@ -324,30 +466,35 @@ function WatchEpisodeSession({
         (p) => !["cinesrc", "vsembed"].includes(p.id)
       );
 
-      const results = await Promise.allSettled([
-        debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
-        vidyProvider.getStreams(id, episodeId),
-        atlanticProvider.getStreams(id, episodeId),
-        ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-        cineProProvider.getStreams(id, episodeId),
-        autoEmbedProvider.getStreams(id, episodeId),
-        vidlinkProvider.getStreams(id, episodeId),
-        ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-        vidRiftProvider.getStreams(id, episodeId),
+      const [results, health] = await Promise.all([
+        Promise.allSettled([
+          debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
+          vidyProvider.getStreams(id, episodeId),
+          atlanticProvider.getStreams(id, episodeId),
+          ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+          cineProProvider.getStreams(id, episodeId),
+          autoEmbedProvider.getStreams(id, episodeId),
+          vidlinkProvider.getStreams(id, episodeId),
+          ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+          vidRiftProvider.getStreams(id, episodeId),
+        ]),
+        fetchProviderHealth(),
       ]);
 
       if (!active) return;
 
-      const streams: Stream[] = [];
+      const rawStreams: Stream[] = [];
       results.forEach((res) => {
         if (res.status === "fulfilled" && Array.isArray(res.value)) {
-          streams.push(...res.value);
+          rawStreams.push(...res.value);
         }
       });
 
+      const streams = rankStreamsByHealth(rawStreams, health);
       setAvailableStreams(streams);
 
       // Preserve user's explicit source selection across reloads, back navigation, and episodes
+      // unless the saved source is currently offline/down (never override explicit ?server= param).
       const epSavedProvider = getProgress(id, episodeId)?.provider;
       const seriesSavedProvider = getProgress(id)?.provider;
       const target =
@@ -359,9 +506,12 @@ function WatchEpisodeSession({
 
       let matchedStream: Stream | undefined;
       if (target) {
-        matchedStream = streams.find(
+        const candidate = streams.find(
           (s) => s.provider.toLowerCase() === target.toLowerCase()
         );
+        if (candidate && (serverParam || candidate.healthStatus !== "down")) {
+          matchedStream = candidate;
+        }
       }
 
       const chosenStream = matchedStream || streams[0] || null;
