@@ -277,6 +277,15 @@ export function VideoPlayer({
             dur = data.duration;
             prog = data.progress;
           }
+          // 4. VidSrc.su MEDIA_DATA event: { type: "MEDIA_DATA", data: { progress: { watched, duration } } }
+          else if (
+            data.type === "MEDIA_DATA" &&
+            data.data?.progress?.watched !== undefined &&
+            data.data?.progress?.duration !== undefined
+          ) {
+            cur = data.data.progress.watched;
+            dur = data.data.progress.duration;
+          }
 
           if (typeof cur === "number" && typeof dur === "number" && dur > 0) {
             // Ignore initial 0-second ticks during the first 4.5s while embed seeks to effectiveResumeSeconds

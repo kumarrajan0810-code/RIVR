@@ -62,6 +62,39 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         (id, s, e) => `https://vidcore.io/tv/${id}/${s}/${e}?chromecast=false&autoPlay=true&theme=ffffff&nextEpisode=true`
       ),
   },
+  {
+    id: "vidsrcsu",
+    name: "VidSrc Su (Multi-Server)",
+    streamTitle: "VidSrc Su HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidsrc.su/embed/movie/${id}?autoplay=true`,
+        (id, s, e) => `https://vidsrc.su/embed/tv/${id}/${s}/${e}?autoplay=true`
+      ),
+  },
+  {
+    id: "vidsrcsh",
+    name: "VidSrc Sh (Multi-Server)",
+    streamTitle: "VidSrc Sh HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidsrc.sh/embed/movie/${id}`,
+        (id, s, e) => `https://vidsrc.sh/embed/tv/${id}/${s}/${e}`
+      ),
+  },
+  {
+    id: "embed123",
+    name: "123Embed Cloud (TikPho / GD)",
+    streamTitle: "123Embed HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://play.123embed.net/mv/${id}`,
+        (id, s, e) => `https://play.123embed.net/tv/${id}-S${s}/${e}`
+      ),
+  },
 ];
 
 export const discoveredEmbedProviders = DISCOVERED_EMBED_DEFINITIONS.map(
