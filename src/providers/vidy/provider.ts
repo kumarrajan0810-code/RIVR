@@ -15,7 +15,7 @@ export class VidyProvider extends BaseMediaProvider {
   readonly type = "streaming" as const;
   readonly capabilities: ProviderCapability[] = ["streaming"];
 
-  private baseUrl = "https://vidy.st";
+  private baseUrl = "https://www.vidy.st";
 
   buildPlayerUrl(params: {
     mediaType: MediaType;
