@@ -9,7 +9,6 @@ import { vidRiftProvider } from "@/providers/vidrift/provider";
 import { atlanticProvider } from "@/providers/atlantic/provider";
 import { discoveredEmbedProviders } from "@/providers/embeds/providers";
 import { cineProProvider } from "@/providers/cinepro/provider";
-import { autoEmbedProvider } from "@/providers/autoembed/provider";
 import { debridProvider } from "@/providers/debrid/provider";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { useHistoryStore } from "@/stores/historyStore";
@@ -20,9 +19,9 @@ import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/hea
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v1";
+const HEALTH_CACHE_KEY = "revara_provider_health_v2";
 const HEALTH_CACHE_TTL_MS = 180_000;
-const BROWSER_PROBE_TIMEOUT_MS = 2_200;
+const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
 interface CachedHealthEntry {
   status: ProviderHealthStatus;
@@ -83,22 +82,31 @@ async function probeProvidersInBrowser(): Promise<Record<string, CachedHealthEnt
   return healthMap;
 }
 
-async function fetchProviderHealth(): Promise<Record<string, CachedHealthEntry> | null> {
+function readCachedHealth(): Record<string, CachedHealthEntry> | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = sessionStorage.getItem(HEALTH_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { checkedAt: number; health: Record<string, CachedHealthEntry> };
-      if (parsed?.health && Date.now() - parsed.checkedAt < HEALTH_CACHE_TTL_MS) {
-        return parsed.health;
-      }
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      checkedAt: number;
+      health: Record<string, CachedHealthEntry>;
+    };
+    if (parsed?.health && Date.now() - parsed.checkedAt < HEALTH_CACHE_TTL_MS) {
+      return parsed.health;
     }
   } catch {}
+  return null;
+}
+
+async function fetchProviderHealth(): Promise<Record<string, CachedHealthEntry> | null> {
+  if (typeof window === "undefined") return null;
+  const cached = readCachedHealth();
+  if (cached) return cached;
 
   let resolvedHealth: Record<string, CachedHealthEntry> | null = null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2400);
+    const timer = setTimeout(() => controller.abort(), 5_000);
     const res = await fetch("/api/providers/health", { signal: controller.signal });
     clearTimeout(timer);
     if (res.ok) {
@@ -466,19 +474,15 @@ function WatchEpisodeSession({
         (p) => !["cinesrc", "vsembed"].includes(p.id)
       );
 
-      const [results, health] = await Promise.all([
-        Promise.allSettled([
-          debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
-          vidyProvider.getStreams(id, episodeId),
-          atlanticProvider.getStreams(id, episodeId),
-          ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-          cineProProvider.getStreams(id, episodeId),
-          autoEmbedProvider.getStreams(id, episodeId),
-          vidlinkProvider.getStreams(id, episodeId),
-          ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-          vidRiftProvider.getStreams(id, episodeId),
-        ]),
-        fetchProviderHealth(),
+      const results = await Promise.allSettled([
+        debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
+        atlanticProvider.getStreams(id, episodeId),
+        ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+        vidyProvider.getStreams(id, episodeId),
+        cineProProvider.getStreams(id, episodeId),
+        vidlinkProvider.getStreams(id, episodeId),
+        ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+        vidRiftProvider.getStreams(id, episodeId),
       ]);
 
       if (!active) return;
@@ -490,7 +494,8 @@ function WatchEpisodeSession({
         }
       });
 
-      const streams = rankStreamsByHealth(rawStreams, health);
+      const cachedHealth = readCachedHealth();
+      const streams = rankStreamsByHealth(rawStreams, cachedHealth);
       setAvailableStreams(streams);
 
       // Preserve user's explicit source selection across reloads, back navigation, and episodes
@@ -521,6 +526,15 @@ function WatchEpisodeSession({
       if (chosenStream && target && matchedStream) {
         preferredProviderRef.current = chosenStream.provider;
         setPreferredProvider(chosenStream.provider);
+      }
+
+      // If health cache was cold, refresh live badges & dropdown ordering in background
+      // without interrupting or reloading the currently playing stream.
+      if (!cachedHealth) {
+        fetchProviderHealth().then((liveHealth) => {
+          if (!active || !liveHealth) return;
+          setAvailableStreams((prev) => rankStreamsByHealth(prev, liveHealth));
+        });
       }
     }
 

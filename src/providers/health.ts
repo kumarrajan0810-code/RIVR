@@ -30,12 +30,10 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
   {
     provider: "atlantic",
     url: "https://atlantic.st/embed/movie/786892",
-    backendUrl: "https://api.atlantic.st/api/v1/ui-config",
   },
   { provider: "cinesrc", url: "https://cinesrc.st/embed/movie/786892" },
   { provider: "vsembed", url: "https://vsembed.ru/embed/movie/786892" },
   { provider: "cinepro", url: "https://www.2embed.cc/embed/786892" },
-  { provider: "autoembed", url: "https://anyembed.xyz/embed/tmdb-movie-786892" },
   { provider: "vidlink", url: "https://vidlink.pro/movie/786892" },
   { provider: "vidora", url: "https://vidora.ac/movie/786892" },
   { provider: "vidcore", url: "https://vidcore.io/movie/786892" },
