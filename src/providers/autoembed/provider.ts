@@ -15,7 +15,7 @@ export class AutoEmbedProvider extends BaseMediaProvider {
   readonly type = "streaming" as const;
   readonly capabilities: ProviderCapability[] = ["streaming"];
 
-  private baseUrl = "https://player.smashystream.com";
+  private baseUrl = "https://anyembed.xyz/embed";
 
   buildPlayerUrl(params: {
     mediaType: MediaType;
@@ -27,11 +27,11 @@ export class AutoEmbedProvider extends BaseMediaProvider {
     if (!tmdbId) return null;
 
     if (mediaType === MediaType.MOVIE) {
-      return `${this.baseUrl}/movie/${tmdbId}`;
+      return `${this.baseUrl}/tmdb-movie-${tmdbId}`;
     }
 
     if (mediaType === MediaType.SERIES) {
-      return `${this.baseUrl}/tv/${tmdbId}?s=${season}&e=${episode}`;
+      return `${this.baseUrl}/tmdb-tv-${tmdbId}-${season}-${episode}`;
     }
 
     return null;

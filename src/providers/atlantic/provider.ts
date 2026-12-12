@@ -15,7 +15,7 @@ export class AtlanticProvider extends BaseMediaProvider {
   readonly type = "streaming" as const;
   readonly capabilities: ProviderCapability[] = ["streaming"];
 
-  private baseUrl = "https://atlantic.bz/embed";
+  private baseUrl = "https://atlantic.st/embed";
 
   buildPlayerUrl(params: {
     mediaType: MediaType;

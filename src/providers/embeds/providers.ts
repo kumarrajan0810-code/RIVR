@@ -16,7 +16,7 @@ function tmdbMovieOrTvUrl(
     : tvUrl(target.tmdbId, target.season, target.episode);
 }
 
-// Ordered by verified live response speed; blocked/403 domains (cinezo, vidcine) removed.
+// Fast, verified active embed providers (sluggish >5s / timing-out hosts removed; VidCore added).
 const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
   {
     id: "cinesrc",
@@ -27,6 +27,17 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://cinesrc.st/embed/movie/${id}?autoplay=true&color=FFFFFF`,
         (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&autonext=false&color=FFFFFF`
+      ),
+  },
+  {
+    id: "vsembed",
+    name: "VsEmbed (VidSrc)",
+    streamTitle: "VsEmbed Stream",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vsembed.ru/embed/movie/${id}`,
+        (id, s, e) => `https://vsembed.ru/embed/tv/${id}/${s}/${e}`
       ),
   },
   {
@@ -41,81 +52,14 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
       ),
   },
   {
-    id: "vidbolt",
-    name: "VidBolt (Multi-Audio)",
-    streamTitle: "VidBolt Multi-Audio",
+    id: "vidcore",
+    name: "VidCore Cloud",
+    streamTitle: "VidCore HD",
     buildUrl: (t) =>
       tmdbMovieOrTvUrl(
         t,
-        (id) => `https://vidbolt.pro/embed/movie/${id}?autoPlay=true&theme=%23ffffff`,
-        (id, s, e) => `https://vidbolt.pro/embed/tv/${id}/${s}/${e}?autoPlay=true&theme=%23ffffff`
-      ),
-  },
-  {
-    id: "vidup",
-    name: "VidUp Cloud",
-    streamTitle: "VidUp Stream",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidup.to/movie/${id}?autoPlay=true`,
-        (id, s, e) => `https://vidup.to/tv/${id}/${s}/${e}?autoPlay=true`
-      ),
-  },
-  {
-    id: "vsembed",
-    name: "VsEmbed (VidSrc)",
-    streamTitle: "VsEmbed Backup",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vsembed.ru/embed/movie/${id}`,
-        (id, s, e) => `https://vsembed.ru/embed/tv/${id}/${s}/${e}`
-      ),
-  },
-  {
-    id: "vidqueen",
-    name: "VidQueen (4K UHD)",
-    streamTitle: "VidQueen UHD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://player.vidqueen.st/embed/movie/${id}?autoplay=true&primarycolor=ffffff`,
-        (id, s, e) => `https://player.vidqueen.st/embed/tv/${id}/${s}/${e}?autoplay=true&primarycolor=ffffff`
-      ),
-  },
-  {
-    id: "vidfast",
-    name: "VidFast Cloud",
-    streamTitle: "VidFast Cloud",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidfast.vc/movie/${id}?autoPlay=true&theme=FFFFFF`,
-        (id, s, e) =>
-          `https://vidfast.vc/tv/${id}/${s}/${e}?autoPlay=true&nextButton=true&autoNext=true&theme=FFFFFF`
-      ),
-  },
-  {
-    id: "vidmario",
-    name: "VidMario HD",
-    streamTitle: "VidMario HD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://player.vidmario.net/embed/movie/${id}?autoplay=true&primarycolor=ffffff`,
-        (id, s, e) => `https://player.vidmario.net/embed/tv/${id}/${s}/${e}?autoplay=true&primarycolor=ffffff`
-      ),
-  },
-  {
-    id: "vidgold",
-    name: "VidGold (4K UHD)",
-    streamTitle: "VidGold UHD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://player.vidgold.net/embed/movie/${id}?autoplay=true&primarycolor=ffffff`,
-        (id, s, e) => `https://player.vidgold.net/embed/tv/${id}/${s}/${e}?autoplay=true&primarycolor=ffffff`
+        (id) => `https://vidcore.io/movie/${id}?chromecast=false&autoPlay=true&theme=ffffff`,
+        (id, s, e) => `https://vidcore.io/tv/${id}/${s}/${e}?chromecast=false&autoPlay=true&theme=ffffff&nextEpisode=true`
       ),
   },
 ];

@@ -317,23 +317,23 @@ function WatchEpisodeSession({
     const requestKey = `${id}::${episodeId || "movie"}`;
 
     async function loadStreams() {
-      const fastEmbeds = discoveredEmbedProviders.filter((p) =>
-        ["cinesrc", "vidora", "vidbolt"].includes(p.id)
+      const topEmbeds = discoveredEmbedProviders.filter((p) =>
+        ["cinesrc", "vsembed"].includes(p.id)
       );
-      const secondaryEmbeds = discoveredEmbedProviders.filter(
-        (p) => !["cinesrc", "vidora", "vidbolt"].includes(p.id)
+      const additionalEmbeds = discoveredEmbedProviders.filter(
+        (p) => !["cinesrc", "vsembed"].includes(p.id)
       );
 
       const results = await Promise.allSettled([
         debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
         vidyProvider.getStreams(id, episodeId),
-        ...fastEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-        vidRiftProvider.getStreams(id, episodeId),
-        vidlinkProvider.getStreams(id, episodeId),
         atlanticProvider.getStreams(id, episodeId),
+        ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
         cineProProvider.getStreams(id, episodeId),
         autoEmbedProvider.getStreams(id, episodeId),
-        ...secondaryEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+        vidlinkProvider.getStreams(id, episodeId),
+        ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
+        vidRiftProvider.getStreams(id, episodeId),
       ]);
 
       if (!active) return;
