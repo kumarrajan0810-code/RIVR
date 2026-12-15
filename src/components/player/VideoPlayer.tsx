@@ -66,7 +66,13 @@ function buildResumedEmbedUrl(
       return parsed.toString();
     }
 
-    if (prov === "videasy" || prov === "vidking" || prov === "vidy") {
+    if (prov === "vidy") {
+      // Vidy's player tears down & recreates Hls.js when quality levels parse on MANIFEST_PARSED;
+      // with autoplay=true, that destroy() races the initial loadedData -> currentTime=progress seek
+      // and leaves Vidy stuck in onWaiting buffering. Setting autoplay=false lets levels settle first.
+      parsed.searchParams.set("progress", String(sec));
+      parsed.searchParams.set("autoplay", "false");
+    } else if (prov === "videasy" || prov === "vidking") {
       parsed.searchParams.set("progress", String(sec));
     } else if (prov === "vidlink") {
       // VidLink's default Vidstack player assigns currentTime before HLS loads and checks > 1s;
