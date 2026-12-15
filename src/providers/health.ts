@@ -22,6 +22,26 @@ export interface ProviderProbeTarget {
 
 export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
   {
+    provider: "vumetokumo",
+    url: "https://player.vumeto.live/embed/tv/94605/1/1?server=kumo&autoplay=true&autonext=false",
+  },
+  {
+    provider: "vumeto",
+    url: "https://player.vumeto.live/embed/movie/786892?autoplay=true&autonext=false",
+  },
+  {
+    provider: "vidfast",
+    url: "https://vidfast.vc/movie/786892?autoPlay=true",
+  },
+  {
+    provider: "vidapi",
+    url: "https://vidapi.site/embed/movie/786892",
+  },
+  {
+    provider: "vidnest",
+    url: "https://vidnest.fun/movie/786892",
+  },
+  {
     provider: "vidy",
     url: "https://www.vidy.st/movie/786892",
     backendUrl: "https://api.wecollege.net/seed?mediaId=786892",
@@ -45,7 +65,6 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
   { provider: "cinepro", url: "https://www.2embed.cc/embed/786892" },
   { provider: "vidlink", url: "https://vidlink.pro/movie/786892" },
   { provider: "vidora", url: "https://vidora.ac/movie/786892" },
-  { provider: "vidcore", url: "https://vidcore.io/movie/786892" },
   {
     provider: "vidsrcsu",
     url: "https://vidsrc.su/embed/movie/786892",
@@ -56,11 +75,6 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
     url: "https://vidsrc.sh/embed/movie/786892",
     backendUrl: "https://vidsrc.sh/vs_src.php?type=movie&id=786892",
     backendHeaders: { Referer: "https://vidsrc.sh/embed/movie/786892" },
-  },
-  {
-    provider: "embed123",
-    url: "https://play.123embed.net/mv/786892",
-    maxHealthStatus: "slow",
   },
   {
     provider: "vidrift",

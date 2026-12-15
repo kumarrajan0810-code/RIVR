@@ -18,7 +18,7 @@ import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/hea
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v3";
+const HEALTH_CACHE_KEY = "revara_provider_health_v4";
 const HEALTH_CACHE_TTL_MS = 180_000;
 const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
@@ -473,11 +473,12 @@ function WatchEpisodeSession({
     const requestKey = `${id}::${episodeId || "movie"}`;
 
     async function loadStreams() {
-      const topEmbeds = discoveredEmbedProviders.filter((p) =>
-        ["cinesrc", "vsembed"].includes(p.id)
-      );
+      const topEmbedIds = ["vumetokumo", "vumeto", "cinesrc", "vidfast", "vsembed", "vidapi"];
+      const topEmbeds = topEmbedIds
+        .map((eid) => discoveredEmbedProviders.find((p) => p.id === eid))
+        .filter((p): p is (typeof discoveredEmbedProviders)[number] => Boolean(p));
       const additionalEmbeds = discoveredEmbedProviders.filter(
-        (p) => !["cinesrc", "vsembed"].includes(p.id)
+        (p) => !topEmbedIds.includes(p.id)
       );
 
       const results = await Promise.allSettled([

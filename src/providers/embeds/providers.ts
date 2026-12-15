@@ -16,8 +16,32 @@ function tmdbMovieOrTvUrl(
     : tvUrl(target.tmdbId, target.season, target.episode);
 }
 
-// Fast, verified active embed providers (sluggish >5s / timing-out hosts removed; VidCore added).
+// Fast, verified active global embed providers (benchmarked CDN speeds & clean embed policy).
 const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
+  {
+    id: "vumetokumo",
+    name: "Vumeto Kumo (Fast CDN)",
+    streamTitle: "Vumeto Kumo (Fast Multi-Audio)",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://player.vumeto.live/embed/movie/${id}?server=kumo&autoplay=true&autonext=false`,
+        (id, s, e) =>
+          `https://player.vumeto.live/embed/tv/${id}/${s}/${e}?server=kumo&autoplay=true&autonext=false`
+      ),
+  },
+  {
+    id: "vumeto",
+    name: "Vumeto (9-Server Auto)",
+    streamTitle: "Vumeto Multi-CDN",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://player.vumeto.live/embed/movie/${id}?autoplay=true&autonext=false`,
+        (id, s, e) =>
+          `https://player.vumeto.live/embed/tv/${id}/${s}/${e}?autoplay=true&autonext=false`
+      ),
+  },
   {
     id: "cinesrc",
     name: "CineSrc (Multi-Server)",
@@ -27,6 +51,40 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://cinesrc.st/embed/movie/${id}?autoplay=true&color=FFFFFF`,
         (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&autonext=false&color=FFFFFF`
+      ),
+  },
+  {
+    id: "vidfast",
+    name: "VidFast Cloud",
+    streamTitle: "VidFast Cloud HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidfast.vc/movie/${id}?autoPlay=true&theme=FFFFFF`,
+        (id, s, e) =>
+          `https://vidfast.vc/tv/${id}/${s}/${e}?autoPlay=true&nextButton=true&autoNext=true&theme=FFFFFF`
+      ),
+  },
+  {
+    id: "vidapi",
+    name: "VidAPI Multi-Server",
+    streamTitle: "VidAPI Multi-Server",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidapi.site/embed/movie/${id}`,
+        (id, s, e) => `https://vidapi.site/embed/tv/${id}/${s}/${e}`
+      ),
+  },
+  {
+    id: "vidnest",
+    name: "VidNest Cloud",
+    streamTitle: "VidNest Multi-Server",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidnest.fun/movie/${id}`,
+        (id, s, e) => `https://vidnest.fun/tv/${id}/${s}/${e}`
       ),
   },
   {
@@ -52,17 +110,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
       ),
   },
   {
-    id: "vidcore",
-    name: "VidCore Cloud",
-    streamTitle: "VidCore HD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidcore.io/movie/${id}?chromecast=false&autoPlay=true&theme=ffffff`,
-        (id, s, e) => `https://vidcore.io/tv/${id}/${s}/${e}?chromecast=false&autoPlay=true&theme=ffffff&nextEpisode=true`
-      ),
-  },
-  {
     id: "vidsrcsu",
     name: "VidSrc Su (Multi-Server)",
     streamTitle: "VidSrc Su HD",
@@ -82,17 +129,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://vidsrc.sh/embed/movie/${id}`,
         (id, s, e) => `https://vidsrc.sh/embed/tv/${id}/${s}/${e}`
-      ),
-  },
-  {
-    id: "embed123",
-    name: "123Embed Cloud (TikPho / GD)",
-    streamTitle: "123Embed HD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://play.123embed.net/mv/${id}`,
-        (id, s, e) => `https://play.123embed.net/tv/${id}-S${s}/${e}`
       ),
   },
 ];
