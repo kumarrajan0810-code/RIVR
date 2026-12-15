@@ -52,40 +52,18 @@ function buildResumedEmbedUrl(
     const sec = Math.max(0, Math.floor(startSeconds));
     const prov = provider.toLowerCase();
 
-    if (sec <= 0) {
-      parsed.searchParams.delete("progress");
-      parsed.searchParams.delete("startAt");
-      parsed.searchParams.delete("t");
-      parsed.searchParams.delete("time");
-      parsed.searchParams.delete("startTime");
-      parsed.searchParams.delete("start");
-      parsed.searchParams.delete("continueprompt");
-      if (prov === "vidlink") {
-        parsed.searchParams.delete("player");
-      }
-      return parsed.toString();
+    if (prov === "atlantic") {
+      // Atlantic only supports ?lang= in URL; keep URL clean.
+      return rawUrl;
     }
 
     if (prov === "vidy") {
-      // Vidy's player tears down & recreates Hls.js when quality levels parse on MANIFEST_PARSED;
-      // with autoplay=true, that destroy() races the initial loadedData -> currentTime=progress seek
-      // and leaves Vidy stuck in onWaiting buffering. Setting autoplay=false lets levels settle first.
+      // Explicitly pass progress=0 when starting fresh so Vidy never falls back to its own localStorage.
+      // When resuming (sec > 0), set autoplay=false so Hls.js quality levels settle before seeking.
       parsed.searchParams.set("progress", String(sec));
-      parsed.searchParams.set("autoplay", "false");
+      parsed.searchParams.set("autoplay", sec > 0 ? "false" : "true");
     } else if (prov === "videasy" || prov === "vidking") {
       parsed.searchParams.set("progress", String(sec));
-    } else if (prov === "vidlink") {
-      // VidLink's default Vidstack player assigns currentTime before HLS loads and checks > 1s;
-      // its JWPlayer mode waits for `ready` before calling `.seek(startAt)`.
-      parsed.searchParams.set("player", "jw");
-      parsed.searchParams.set("startAt", String(Math.max(2, sec)));
-      parsed.searchParams.delete("t");
-      parsed.searchParams.delete("progress");
-      parsed.searchParams.delete("time");
-    } else if (prov === "vidrift" || prov === "atlantic") {
-      // VidRift ignores URL time params and resumes via postMessage (`vidrift:resume`).
-      // Atlantic only supports ?lang= in URL; keep both URLs clean.
-      return rawUrl;
     } else if (prov === "cinesrc") {
       // CineSrc ignores initial t/time unless continueprompt=false disables its internal prompt.
       parsed.searchParams.set("t", String(sec));
@@ -110,6 +88,7 @@ function buildResumedEmbedUrl(
       parsed.searchParams.set("startAt", String(sec));
       parsed.searchParams.set("t", String(sec));
       parsed.searchParams.set("progress", String(sec));
+      parsed.searchParams.set("start", String(sec));
       parsed.searchParams.set("time", String(sec));
       parsed.searchParams.set("startTime", String(sec));
     }
@@ -258,6 +237,11 @@ export function VideoPlayer({
   }, [stream?.id, currentEpisodeId]);
 
   useEffect(() => {
+    setCurrentTime(0);
+    setDuration(0);
+  }, [currentEpisodeId, setCurrentTime, setDuration]);
+
+  useEffect(() => {
     if (!showSourceMenu) return;
     const handlePointerDown = (e: MouseEvent) => {
       if (sourceMenuRef.current && !sourceMenuRef.current.contains(e.target as Node)) {
@@ -306,9 +290,9 @@ export function VideoPlayer({
           let dur: number | undefined;
           let prog: number | undefined;
 
-          // 1. Vidking / VidLink / VidQueen / VidFast / VidBolt / Vidora / VidUp PLAYER_EVENT
+          // 1. Vidking / VidLink / VidY / VidFast / VidBolt / Vidora / VidUp PLAYER_EVENT
           if (data.type === "PLAYER_EVENT" && data.data) {
-            cur = data.data.currentTime;
+            cur = data.data.currentTime ?? data.data.timestamp;
             dur = data.data.duration;
             prog = data.data.progress;
           }

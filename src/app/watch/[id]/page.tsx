@@ -602,7 +602,7 @@ function WatchEpisodeSession({
     lastTickWallTimeRef.current = Date.now();
     const totalDur = estimatedRuntimeSeconds;
     const existing = getProgress(id, episodeId);
-    const initialPos = startAt > 0 ? startAt : existing?.position || 0;
+    const initialPos = parsedTime === 0 ? 0 : startAt > 0 ? startAt : existing?.position || 0;
     latestPositionRef.current = initialPos;
     const initialPct =
       initialPos > 0 ? Math.min(Math.max(Math.round((initialPos / totalDur) * 100), 1), 94) : 1;
