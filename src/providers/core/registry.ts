@@ -77,16 +77,13 @@ class ProviderRegistryImpl {
 export const providerRegistry = new ProviderRegistryImpl();
 
 // Auto-register built-in providers
-import { videasyProvider } from "../videasy/provider";
 import { vidkingProvider } from "../vidking/provider";
-import { vidlinkProvider } from "../vidlink/provider";
 import { cineProProvider } from "../cinepro/provider";
 import { debridProvider } from "../debrid/provider";
 import { cineruvProvider } from "../cineruv/provider";
 import { aniListProvider } from "../anilist/provider";
 import { tmdbProvider } from "../tmdb/provider";
 import { vidyProvider } from "../vidy/provider";
-import { vidRiftProvider } from "../vidrift/provider";
 import { atlanticProvider } from "../atlantic/provider";
 import { discoveredEmbedProviders } from "../embeds/providers";
 
@@ -95,10 +92,7 @@ providerRegistry.register(tmdbProvider);
 providerRegistry.register(debridProvider);
 providerRegistry.register(cineruvProvider);
 providerRegistry.register(vidyProvider);
-providerRegistry.register(vidRiftProvider);
 providerRegistry.register(atlanticProvider);
 discoveredEmbedProviders.forEach((p) => providerRegistry.register(p));
-providerRegistry.register(videasyProvider);
-providerRegistry.register(vidlinkProvider);
 providerRegistry.register(vidkingProvider);
 providerRegistry.register(cineProProvider);

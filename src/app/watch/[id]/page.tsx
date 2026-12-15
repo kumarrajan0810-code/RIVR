@@ -3,9 +3,7 @@
 import { use, useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
-import { vidlinkProvider } from "@/providers/vidlink/provider";
 import { vidyProvider } from "@/providers/vidy/provider";
-import { vidRiftProvider } from "@/providers/vidrift/provider";
 import { atlanticProvider } from "@/providers/atlantic/provider";
 import { discoveredEmbedProviders } from "@/providers/embeds/providers";
 import { cineProProvider } from "@/providers/cinepro/provider";
@@ -19,7 +17,7 @@ import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/hea
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v7";
+const HEALTH_CACHE_KEY = "revara_provider_health_v8";
 const HEALTH_CACHE_TTL_MS = 180_000;
 const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
@@ -492,7 +490,7 @@ function WatchEpisodeSession({
     const requestKey = `${id}::${episodeId || "movie"}`;
 
     async function loadStreams() {
-      const topEmbedIds = ["vumetokumo", "zxcstream", "vumeto", "vidcore", "cinesrc", "vidfast"];
+      const topEmbedIds = ["vumeto", "zxcstream", "vidcore", "cinesrc", "vidfast", "cinezo"];
       const topEmbeds = topEmbedIds
         .map((eid) => discoveredEmbedProviders.find((p) => p.id === eid))
         .filter((p): p is (typeof discoveredEmbedProviders)[number] => Boolean(p));
@@ -513,9 +511,7 @@ function WatchEpisodeSession({
         ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
         vidyProvider.getStreams(id, episodeId),
         cineProProvider.getStreams(id, episodeId),
-        vidlinkProvider.getStreams(id, episodeId),
         ...additionalEmbeds.map((provider) => provider.getStreams(id, episodeId)),
-        vidRiftProvider.getStreams(id, episodeId),
       ]);
 
       if (!active) return;

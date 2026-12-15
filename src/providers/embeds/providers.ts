@@ -16,30 +16,18 @@ function tmdbMovieOrTvUrl(
     : tvUrl(target.tmdbId, target.season, target.episode);
 }
 
-function tmdbOrAnimeUrl(
-  target: ParsedMediaTarget,
-  movieUrl: (tmdbId: number) => string,
-  tvUrl: (tmdbId: number, season: number, episode: number) => string,
-  animeUrl: (anilistId: number, episode: number) => string
-): string | null {
-  if (target.mediaType === MediaType.ANIME && target.anilistId && !Number.isNaN(target.anilistId)) {
-    return animeUrl(target.anilistId, target.episode);
-  }
-  return tmdbMovieOrTvUrl(target, movieUrl, tvUrl);
-}
-
-// Fast, verified active global embed providers (benchmarked CDN speeds & clean embed policy).
+// Fast, verified active global embed providers (benchmarked & verified across Movie + TV).
 const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
   {
-    id: "vumetokumo",
-    name: "Vumeto Kumo (Fast CDN)",
-    streamTitle: "Vumeto Kumo (Fast Multi-Audio)",
+    id: "vumeto",
+    name: "Vumeto (9-Server Auto)",
+    streamTitle: "Vumeto Multi-CDN",
     buildUrl: (t) =>
       tmdbMovieOrTvUrl(
         t,
-        (id) => `https://player.vumeto.live/embed/movie/${id}?server=kumo&autoplay=true&autonext=false`,
+        (id) => `https://player.vumeto.live/embed/movie/${id}?autoplay=true&autonext=false`,
         (id, s, e) =>
-          `https://player.vumeto.live/embed/tv/${id}/${s}/${e}?server=kumo&autoplay=true&autonext=false`
+          `https://player.vumeto.live/embed/tv/${id}/${s}/${e}?autoplay=true&autonext=false`
       ),
   },
   {
@@ -51,18 +39,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://zxcstream.cc/player/movie/${id}?autoplay=true`,
         (id, s, e) => `https://zxcstream.cc/player/tv/${id}/${s}/${e}?autoplay=true`
-      ),
-  },
-  {
-    id: "vumeto",
-    name: "Vumeto (9-Server Auto)",
-    streamTitle: "Vumeto Multi-CDN",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://player.vumeto.live/embed/movie/${id}?autoplay=true&autonext=false`,
-        (id, s, e) =>
-          `https://player.vumeto.live/embed/tv/${id}/${s}/${e}?autoplay=true&autonext=false`
       ),
   },
   {
@@ -101,17 +77,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
       ),
   },
   {
-    id: "vidapi",
-    name: "VidAPI Multi-Server",
-    streamTitle: "VidAPI Multi-Server",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidapi.site/embed/movie/${id}`,
-        (id, s, e) => `https://vidapi.site/embed/tv/${id}/${s}/${e}`
-      ),
-  },
-  {
     id: "vidnest",
     name: "VidNest Cloud",
     streamTitle: "VidNest Multi-Server",
@@ -120,17 +85,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://vidnest.fun/movie/${id}`,
         (id, s, e) => `https://vidnest.fun/tv/${id}/${s}/${e}`
-      ),
-  },
-  {
-    id: "vsembed",
-    name: "VsEmbed (VidSrc)",
-    streamTitle: "VsEmbed Stream",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vsembed.ru/embed/movie/${id}`,
-        (id, s, e) => `https://vsembed.ru/embed/tv/${id}/${s}/${e}`
       ),
   },
   {
@@ -164,40 +118,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://vidcore.io/movie/${id}?autoplay=true`,
         (id, s, e) => `https://vidcore.io/tv/${id}/${s}/${e}?autoplay=true`
-      ),
-  },
-  {
-    id: "xxiku",
-    name: "XXIKU (Multi-Server + Anime)",
-    streamTitle: "XXIKU Multi-Server",
-    buildUrl: (t) =>
-      tmdbOrAnimeUrl(
-        t,
-        (id) => `https://player.xxiku.com/embed/movie/${id}`,
-        (id, s, e) => `https://player.xxiku.com/embed/tv/${id}/${s}/${e}`,
-        (anilistId, e) => `https://player.xxiku.com/embed/anime/${anilistId}/${e}`
-      ),
-  },
-  {
-    id: "vidly",
-    name: "Vidly (Ad-Free Multi-Audio)",
-    streamTitle: "Vidly Multi-Audio",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidly.pro/embed/movie/${id}`,
-        (id, s, e) => `https://vidly.pro/embed/tv/${id}/${s}/${e}`
-      ),
-  },
-  {
-    id: "vidsrcsh",
-    name: "VidSrc Sh (Multi-Server)",
-    streamTitle: "VidSrc Sh HD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://vidsrc.sh/embed/movie/${id}`,
-        (id, s, e) => `https://vidsrc.sh/embed/tv/${id}/${s}/${e}`
       ),
   },
 ];
