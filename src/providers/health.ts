@@ -14,6 +14,10 @@ export interface ProviderProbeTarget {
   backendUrl?: string;
   backendHeaders?: Record<string, string>;
   allowBackend403AsReachable?: boolean;
+  /** Treat HTTP 403 on anti-bot TLS checks as reachable but demoted to slow */
+  allowEmbed403AsSlow?: boolean;
+  /** Cap best reported health status when upstream video CDN is known to throttle */
+  maxHealthStatus?: ProviderHealthStatus;
 }
 
 export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
@@ -32,7 +36,12 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
     url: "https://atlantic.st/embed/movie/786892",
   },
   { provider: "cinesrc", url: "https://cinesrc.st/embed/movie/786892" },
-  { provider: "vsembed", url: "https://vsembed.ru/embed/movie/786892" },
+  {
+    provider: "vsembed",
+    url: "https://vsembed.ru/embed/movie/786892",
+    backendUrl: "https://vsembed.ru/vs_src.php?type=movie&id=786892",
+    backendHeaders: { Referer: "https://vsembed.ru/embed/movie/786892" },
+  },
   { provider: "cinepro", url: "https://www.2embed.cc/embed/786892" },
   { provider: "vidlink", url: "https://vidlink.pro/movie/786892" },
   { provider: "vidora", url: "https://vidora.ac/movie/786892" },
@@ -42,9 +51,23 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
     url: "https://vidsrc.su/embed/movie/786892",
     backendUrl: "https://themoviedb.vidsrc.su/api/time",
   },
-  { provider: "vidsrcsh", url: "https://vidsrc.sh/embed/movie/786892" },
-  { provider: "embed123", url: "https://play.123embed.net/mv/786892" },
-  { provider: "vidrift", url: "https://embed.vidrift.net/embed/movie/786892" },
+  {
+    provider: "vidsrcsh",
+    url: "https://vidsrc.sh/embed/movie/786892",
+    backendUrl: "https://vidsrc.sh/vs_src.php?type=movie&id=786892",
+    backendHeaders: { Referer: "https://vidsrc.sh/embed/movie/786892" },
+  },
+  {
+    provider: "embed123",
+    url: "https://play.123embed.net/mv/786892",
+    maxHealthStatus: "slow",
+  },
+  {
+    provider: "vidrift",
+    url: "https://embed.vidrift.net/embed/movie/786892",
+    allowEmbed403AsSlow: true,
+    maxHealthStatus: "slow",
+  },
 ];
 
 export function classifyProviderLatency(ok: boolean, latencyMs: number): ProviderHealthStatus {

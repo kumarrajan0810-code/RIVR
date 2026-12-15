@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { ProviderHealthStatus } from "@/providers/core/types";
 import {
   PROVIDER_PROBE_TARGETS,
   classifyProviderLatency,
@@ -13,6 +14,21 @@ const USER_AGENT =
 
 let cachedPayload: { checkedAt: number; health: Record<string, ProviderHealthEntry> } | null = null;
 let inFlightProbe: Promise<Record<string, ProviderHealthEntry> | null> | null = null;
+
+const STATUS_SEVERITY: Record<ProviderHealthStatus, number> = {
+  fast: 0,
+  moderate: 1,
+  slow: 2,
+  down: 3,
+};
+
+function capHealthStatus(
+  status: ProviderHealthStatus,
+  maxAllowed?: ProviderHealthStatus
+): ProviderHealthStatus {
+  if (!maxAllowed) return status;
+  return STATUS_SEVERITY[status] < STATUS_SEVERITY[maxAllowed] ? maxAllowed : status;
+}
 
 async function timedFetch(
   url: string,
@@ -54,7 +70,9 @@ async function probeTarget(target: ProviderProbeTarget): Promise<ProviderHealthE
     target.backendUrl ? timedFetch(target.backendUrl, target.backendHeaders) : Promise.resolve(null),
   ]);
 
-  let combinedOk = embedRes.ok;
+  const embedReachable =
+    embedRes.ok || (Boolean(target.allowEmbed403AsSlow) && embedRes.status === 403);
+  let combinedOk = embedReachable;
   let effectiveLatency = embedRes.latencyMs;
 
   if (backendRes) {
@@ -64,9 +82,15 @@ async function probeTarget(target: ProviderProbeTarget): Promise<ProviderHealthE
     effectiveLatency = Math.max(embedRes.latencyMs, backendRes.latencyMs);
   }
 
+  let status = classifyProviderLatency(combinedOk, effectiveLatency);
+  if (target.allowEmbed403AsSlow && embedRes.status === 403 && combinedOk) {
+    status = "slow";
+  }
+  status = capHealthStatus(status, target.maxHealthStatus);
+
   return {
     provider: target.provider,
-    status: classifyProviderLatency(combinedOk, effectiveLatency),
+    status,
     latencyMs: effectiveLatency,
     httpStatus: embedRes.status,
     ok: combinedOk,

@@ -6,6 +6,7 @@ import {
   PictureInPicture2, SkipForward, SkipBack,
   Subtitles, Loader2, ListVideo, X,
   Server, ChevronDown, Check, ChevronLeft, RotateCcw,
+  SlidersHorizontal, Volume2 as AudioIcon, Zap,
 } from "lucide-react";
 import { cn, formatRuntime } from "@/lib/utils";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -177,6 +178,12 @@ export function VideoPlayer({
   const progressRef = useRef<HTMLDivElement>(null);
   const sourceMenuRef = useRef<HTMLDivElement>(null);
   const resumeTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const hlsRef = useRef<import("hls.js").default | null>(null);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+  const effectiveResumeSecondsRef = useRef(0);
+  const lastIframeAdvanceAtRef = useRef<number>(0);
+  const lastIframeTimeRef = useRef<number>(-1);
+  const iframeHasReportedRef = useRef<boolean>(false);
 
   const {
     isPlaying, currentTime, duration, volume, isMuted,
@@ -194,6 +201,21 @@ export function VideoPlayer({
   const [activatedStreamResumeKey, setActivatedStreamResumeKey] = useState<string>("");
   const [restartNonce, setRestartNonce] = useState(0);
   const [resumeNonce, setResumeNonce] = useState(0);
+  const [qualityLevels, setQualityLevels] = useState<
+    { index: number; label: string; height: number; bitrate: number }[]
+  >([]);
+  const [selectedQuality, setSelectedQuality] = useState<number>(-1);
+  const [audioTracks, setAudioTracks] = useState<{ id: number; name: string }[]>([]);
+  const [selectedAudio, setSelectedAudio] = useState<number>(0);
+  const [showQualityMenu, setShowQualityMenu] = useState(false);
+  const [showAudioMenu, setShowAudioMenu] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [stallSuggestedStreamId, setStallSuggestedStreamId] = useState<string>("");
+  const [dismissedStallStreamId, setDismissedStallStreamId] = useState<string>("");
+
+  useEffect(() => {
+    onTimeUpdateRef.current = onTimeUpdate;
+  });
 
   const resumeKey = startAt > 0 ? currentEpisodeId || "movie" : "";
   const showResumeBanner = Boolean(resumeKey && dismissedResumeKey !== resumeKey);
@@ -205,6 +227,22 @@ export function VideoPlayer({
     currentStreamResumeKey && activatedStreamResumeKey === currentStreamResumeKey
   );
   const effectiveResumeSeconds = isResumeActivatedForStream ? startAt : 0;
+  useEffect(() => {
+    effectiveResumeSecondsRef.current = effectiveResumeSeconds;
+  }, [effectiveResumeSeconds]);
+
+  const nextFallbackStream =
+    stream && availableStreams.length > 1
+      ? availableStreams.find(
+          (s) => s.id !== stream.id && s.healthStatus !== "down"
+        ) || availableStreams.find((s) => s.id !== stream.id) || null
+      : null;
+
+  useEffect(() => {
+    lastIframeTimeRef.current = -1;
+    lastIframeAdvanceAtRef.current = 0;
+    iframeHasReportedRef.current = false;
+  }, [stream?.id, currentEpisodeId]);
 
   useEffect(() => {
     if (!showSourceMenu) return;
@@ -292,9 +330,15 @@ export function VideoPlayer({
             if (effectiveResumeSeconds > 10 && cur < 5 && Date.now() - mountedAtRef.current < 4500) {
               return;
             }
+            if (Math.abs(cur - lastIframeTimeRef.current) >= 0.4) {
+              lastIframeTimeRef.current = cur;
+              lastIframeAdvanceAtRef.current = Date.now();
+              setStallSuggestedStreamId((prev) => (prev === stream?.id ? "" : prev));
+            }
+            iframeHasReportedRef.current = true;
             setCurrentTime(cur);
             setDuration(dur);
-            onTimeUpdate?.(cur, dur, prog);
+            onTimeUpdateRef.current?.(cur, dur, prog);
           }
         }
       } catch {
@@ -304,7 +348,44 @@ export function VideoPlayer({
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isExternalEmbed, effectiveResumeSeconds, stream, setCurrentTime, setDuration, onTimeUpdate]);
+  }, [isExternalEmbed, effectiveResumeSeconds, stream, setCurrentTime, setDuration]);
+
+  // ---- Detect stalled playback (both native video and reporting embeds) ----
+  useEffect(() => {
+    if (!stream || !nextFallbackStream) return;
+
+    if (!isExternalEmbed) {
+      if (!isBuffering) return;
+      const autoDropTimer = setTimeout(() => {
+        const hls = hlsRef.current;
+        if (hls && hls.autoLevelEnabled && hls.currentLevel > 0) {
+          const targetIdx = hls.levels.reduce(
+            (minIdx, lvl, i, arr) => (lvl.height < arr[minIdx].height ? i : minIdx),
+            0
+          );
+          hls.nextAutoLevel = targetIdx;
+        }
+      }, 5_000);
+
+      const suggestTimer = setTimeout(() => {
+        setStallSuggestedStreamId(stream.id);
+      }, 9_000);
+
+      return () => {
+        clearTimeout(autoDropTimer);
+        clearTimeout(suggestTimer);
+      };
+    }
+
+    const embedCheck = setInterval(() => {
+      if (!iframeHasReportedRef.current || lastIframeAdvanceAtRef.current <= 0) return;
+      if (Date.now() - lastIframeAdvanceAtRef.current >= 11_000) {
+        setStallSuggestedStreamId(stream.id);
+      }
+    }, 3_000);
+
+    return () => clearInterval(embedCheck);
+  }, [stream, nextFallbackStream, isExternalEmbed, isBuffering]);
 
   // ---- HLS setup for direct video ----
   useEffect(() => {
@@ -312,56 +393,123 @@ export function VideoPlayer({
     const video = videoRef.current;
     if (!video || !stream) return;
 
+    let cancelled = false;
     let hls: import("hls.js").default | null = null;
+
+    const seekOnReady = () => {
+      const target = effectiveResumeSecondsRef.current;
+      if (target > 0 && isFinite(video.duration) && target < video.duration - 2) {
+        video.currentTime = target;
+      }
+    };
 
     const initPlayer = async () => {
       if (stream.isHls) {
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          setQualityLevels([]);
+          setSelectedQuality(-1);
+          setAudioTracks([]);
           video.src = stream.url;
+          video.addEventListener("loadedmetadata", seekOnReady, { once: true });
         } else {
           const Hls = (await import("hls.js")).default;
+          if (cancelled) return;
+          setQualityLevels([]);
+          setSelectedQuality(-1);
+          setAudioTracks([]);
+          setSelectedAudio(0);
           if (Hls.isSupported()) {
             hls = new Hls({
               enableWorker: true,
               lowLatencyMode: false,
-              backBufferLength: 60,
-              maxBufferLength: 60,
-              maxMaxBufferLength: 120,
-              maxBufferSize: 60 * 1024 * 1024,
+              backBufferLength: 30,
+              maxBufferLength: 120,
+              maxMaxBufferLength: 240,
+              maxBufferSize: 120 * 1024 * 1024,
               maxBufferHole: 0.5,
               highBufferWatchdogPeriod: 2,
-              fragLoadingMaxRetry: 5,
-              manifestLoadingMaxRetry: 5,
-              levelLoadingMaxRetry: 5,
+              startLevel: -1,
+              startFragPrefetch: true,
+              testBandwidth: true,
+              abrMaxWithRealBitrate: true,
+              abrEwmaDefaultEstimate: 650_000,
+              fragLoadingMaxRetry: 8,
+              fragLoadingTimeOut: 20_000,
+              manifestLoadingMaxRetry: 6,
+              levelLoadingMaxRetry: 6,
               fragLoadingRetryDelay: 500,
               manifestLoadingRetryDelay: 500,
               levelLoadingRetryDelay: 500,
+              nudgeMaxRetry: 8,
               progressive: true,
             });
+            hlsRef.current = hls;
             hls.loadSource(stream.url);
             hls.attachMedia(video);
+
+            hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+              if (cancelled || !hls) return;
+              const levels = data.levels
+                .map((lvl, index) => ({
+                  index,
+                  height: lvl.height || 0,
+                  bitrate: lvl.bitrate || 0,
+                  label: lvl.height ? `${lvl.height}p` : `${Math.round((lvl.bitrate || 0) / 1000)}k`,
+                }))
+                .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate);
+              setQualityLevels(levels);
+              if (hls.audioTracks && hls.audioTracks.length > 0) {
+                setAudioTracks(
+                  hls.audioTracks.map((t, idx) => ({
+                    id: t.id ?? idx,
+                    name: t.name || t.lang || `Audio ${idx + 1}`,
+                  }))
+                );
+                setSelectedAudio(hls.audioTrack);
+              }
+              video.addEventListener("loadedmetadata", seekOnReady, { once: true });
+              if (autoPlay) {
+                video.play().catch(() => {});
+              }
+            });
+
+            hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_e, data) => {
+              if (cancelled || !hls) return;
+              setAudioTracks(
+                data.audioTracks.map((t, idx) => ({
+                  id: t.id ?? idx,
+                  name: t.name || t.lang || `Audio ${idx + 1}`,
+                }))
+              );
+              setSelectedAudio(hls.audioTrack);
+            });
+
             hls.on(Hls.Events.ERROR, (_event, data) => {
-              if (data.fatal) {
-                switch (data.type) {
-                  case Hls.ErrorTypes.NETWORK_ERROR:
-                    hls?.startLoad();
-                    break;
-                  case Hls.ErrorTypes.MEDIA_ERROR:
-                    hls?.recoverMediaError();
-                    break;
-                  default:
-                    hls?.destroy();
-                    break;
-                }
+              if (!hls || !data.fatal) return;
+              switch (data.type) {
+                case Hls.ErrorTypes.NETWORK_ERROR:
+                  hls.startLoad();
+                  break;
+                case Hls.ErrorTypes.MEDIA_ERROR:
+                  hls.recoverMediaError();
+                  break;
+                default:
+                  setBuffering(false);
+                  setStallSuggestedStreamId(stream.id);
+                  hls.destroy();
+                  break;
               }
             });
           }
         }
       } else {
         video.src = stream.url;
+        video.addEventListener("loadedmetadata", seekOnReady, { once: true });
       }
 
-      video.currentTime = 0;
+      if (effectiveResumeSecondsRef.current <= 0) {
+        video.currentTime = 0;
+      }
 
       if (autoPlay) {
         video.play().catch(() => {});
@@ -371,9 +519,11 @@ export function VideoPlayer({
     initPlayer();
 
     return () => {
+      cancelled = true;
+      hlsRef.current = null;
       hls?.destroy();
     };
-  }, [stream, autoPlay, isExternalEmbed]);
+  }, [stream, autoPlay, isExternalEmbed, setBuffering]);
 
   // ---- Video event handlers ----
   useEffect(() => {
@@ -384,12 +534,18 @@ export function VideoPlayer({
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onTime = () => {
+      setBuffering(false);
+      setStallSuggestedStreamId((prev) => (prev === stream?.id ? "" : prev));
       setCurrentTime(video.currentTime);
-      onTimeUpdate?.(video.currentTime, video.duration);
+      onTimeUpdateRef.current?.(video.currentTime, video.duration);
     };
     const onDur = () => setDuration(video.duration);
     const onWaiting = () => setBuffering(true);
-    const onPlaying = () => setBuffering(false);
+    const onPlaying = () => {
+      setBuffering(false);
+      setStallSuggestedStreamId((prev) => (prev === stream?.id ? "" : prev));
+    };
+    const onCanPlay = () => setBuffering(false);
 
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
@@ -397,6 +553,7 @@ export function VideoPlayer({
     video.addEventListener("durationchange", onDur);
     video.addEventListener("waiting", onWaiting);
     video.addEventListener("playing", onPlaying);
+    video.addEventListener("canplay", onCanPlay);
 
     return () => {
       video.removeEventListener("play", onPlay);
@@ -405,8 +562,9 @@ export function VideoPlayer({
       video.removeEventListener("durationchange", onDur);
       video.removeEventListener("waiting", onWaiting);
       video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("canplay", onCanPlay);
     };
-  }, [setPlaying, setCurrentTime, setDuration, setBuffering, onTimeUpdate, isExternalEmbed]);
+  }, [setPlaying, setCurrentTime, setDuration, setBuffering, isExternalEmbed, stream?.id]);
 
   // ---- Controls visibility timer ----
   const showControls = useCallback(() => {
@@ -891,6 +1049,11 @@ export function VideoPlayer({
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                       <span className="truncate">{s.title}</span>
+                      {s.isHls && (
+                        <span className="text-[9px] font-mono uppercase px-1 py-0.5 rounded bg-emerald-500/15 text-emerald-300 shrink-0">
+                          ABR
+                        </span>
+                      )}
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
                       {s.healthStatus && (
@@ -1001,6 +1164,48 @@ export function VideoPlayer({
         setResumeNonce((n) => n + 1);
       }
     }
+  };
+
+  const renderStallFallbackPill = () => {
+    if (
+      !stream ||
+      !nextFallbackStream ||
+      stallSuggestedStreamId !== stream.id ||
+      dismissedStallStreamId === stream.id
+    ) {
+      return null;
+    }
+    return (
+      <div
+        className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 pointer-events-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="inline-flex items-center gap-2.5 bg-[#111116]/94 backdrop-blur-2xl border border-amber-400/25 px-3.5 py-2 shadow-[0_18px_48px_rgba(0,0,0,0.9)] chamfer-dock">
+          <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="text-xs text-zinc-200 whitespace-nowrap">
+            Buffering on <span className="font-semibold text-white uppercase">{stream.provider}</span>?
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setStallSuggestedStreamId("");
+              onSelectStream?.(nextFallbackStream);
+            }}
+            className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-[#08080B] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Try {nextFallbackStream.provider}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissedStallStreamId(stream.id)}
+            aria-label="Dismiss buffering hint"
+            className="p-1 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
   };
 
   const renderResumeToast = () => {
@@ -1163,6 +1368,7 @@ export function VideoPlayer({
         {/* Iframe player with full fullscreen permissions */}
         <div className="w-full h-full flex-1 relative bg-black">
           {renderResumeToast()}
+          {renderStallFallbackPill()}
           <iframe
             ref={iframeRef}
             key={`${currentEpisodeId || "movie"}-${effectiveEmbedUrl}-${restartNonce}-${resumeNonce}`}
@@ -1209,6 +1415,7 @@ export function VideoPlayer({
 
       {/* Resume Indicator Toast */}
       {renderResumeToast()}
+      {renderStallFallbackPill()}
 
       {/* Controls overlay */}
       <div
@@ -1352,8 +1559,133 @@ export function VideoPlayer({
               </div>
             </div>
 
-            {/* Right: Subtitles, Settings, Fullscreen */}
-            <div className="flex items-center gap-1">
+            {/* Right: Audio Track, Quality, Playback Speed, Fullscreen */}
+            <div className="relative flex items-center gap-1.5">
+              {audioTracks.length > 1 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowQualityMenu(false);
+                      setShowAudioMenu((v) => !v);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-xs font-medium text-white/90 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="Audio Language"
+                  >
+                    <AudioIcon className="w-4 h-4" />
+                    <span className="hidden sm:inline">
+                      {audioTracks.find((t) => t.id === selectedAudio)?.name || "Audio"}
+                    </span>
+                  </button>
+                  {showAudioMenu && (
+                    <div className="absolute right-0 bottom-full mb-2 w-40 rounded-xl bg-[#121218]/98 backdrop-blur-2xl border border-white/[0.12] shadow-2xl p-1.5 z-50 space-y-0.5">
+                      {audioTracks.map((track) => (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() => {
+                            if (hlsRef.current) {
+                              hlsRef.current.audioTrack = track.id;
+                            }
+                            setSelectedAudio(track.id);
+                            setShowAudioMenu(false);
+                          }}
+                          className={cn(
+                            "w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer",
+                            selectedAudio === track.id
+                              ? "bg-[#2C2C32] text-white font-semibold"
+                              : "text-zinc-300 hover:bg-white/[0.06]"
+                          )}
+                        >
+                          <span className="truncate">{track.name}</span>
+                          {selectedAudio === track.id && <Check className="w-3 h-3 text-[#E2B788]" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {qualityLevels.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAudioMenu(false);
+                      setShowQualityMenu((v) => !v);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-xs font-mono font-semibold text-white/90 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="Video Quality (Auto prevents buffering)"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>
+                      {selectedQuality === -1
+                        ? "Auto"
+                        : qualityLevels.find((q) => q.index === selectedQuality)?.label || "Auto"}
+                    </span>
+                  </button>
+                  {showQualityMenu && (
+                    <div className="absolute right-0 bottom-full mb-2 w-36 rounded-xl bg-[#121218]/98 backdrop-blur-2xl border border-white/[0.12] shadow-2xl p-1.5 z-50 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hlsRef.current) {
+                            hlsRef.current.currentLevel = -1;
+                          }
+                          setSelectedQuality(-1);
+                          setShowQualityMenu(false);
+                        }}
+                        className={cn(
+                          "w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer",
+                          selectedQuality === -1
+                            ? "bg-[#2C2C32] text-white font-semibold"
+                            : "text-zinc-300 hover:bg-white/[0.06]"
+                        )}
+                      >
+                        <span>Auto (ABR)</span>
+                        {selectedQuality === -1 && <Check className="w-3 h-3 text-[#E2B788]" />}
+                      </button>
+                      {qualityLevels.map((lvl) => (
+                        <button
+                          key={lvl.index}
+                          type="button"
+                          onClick={() => {
+                            if (hlsRef.current) {
+                              hlsRef.current.currentLevel = lvl.index;
+                            }
+                            setSelectedQuality(lvl.index);
+                            setShowQualityMenu(false);
+                          }}
+                          className={cn(
+                            "w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer",
+                            selectedQuality === lvl.index
+                              ? "bg-[#2C2C32] text-white font-semibold"
+                              : "text-zinc-300 hover:bg-white/[0.06]"
+                          )}
+                        >
+                          <span>{lvl.label}</span>
+                          {selectedQuality === lvl.index && <Check className="w-3 h-3 text-[#E2B788]" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const rates = [1, 1.25, 1.5, 0.75];
+                  const nextRate = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+                  if (videoRef.current) videoRef.current.playbackRate = nextRate;
+                  setPlaybackRate(nextRate);
+                }}
+                className="px-2 py-1.5 rounded-lg hover:bg-white/10 text-xs font-mono text-white/80 hover:text-white transition-colors cursor-pointer"
+                title="Playback Speed"
+              >
+                {playbackRate}x
+              </button>
+
               <button
                 onClick={toggleFullscreen}
                 className="p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"

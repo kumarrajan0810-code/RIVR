@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState, useRef } from "react";
+import { use, useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { VideoPlayer } from "@/components/player/VideoPlayer";
 import { vidlinkProvider } from "@/providers/vidlink/provider";
@@ -10,7 +10,6 @@ import { atlanticProvider } from "@/providers/atlantic/provider";
 import { discoveredEmbedProviders } from "@/providers/embeds/providers";
 import { cineProProvider } from "@/providers/cinepro/provider";
 import { debridProvider } from "@/providers/debrid/provider";
-import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useUserStore } from "@/stores/userStore";
 import { parseEpisodeInfo } from "@/lib/utils";
@@ -19,7 +18,7 @@ import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/hea
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v2";
+const HEALTH_CACHE_KEY = "revara_provider_health_v3";
 const HEALTH_CACHE_TTL_MS = 180_000;
 const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
@@ -147,8 +146,6 @@ function rankStreamsByHealth(
       : s;
   });
 
-  if (!health) return enriched;
-
   return enriched
     .map((stream, index) => ({ stream, index }))
     .sort((a, b) => {
@@ -174,15 +171,23 @@ function getMediaProviderKey(mediaId: string): string {
   return `revara_preferred_provider_${mediaId}`;
 }
 
-function readStoredProvider(mediaId: string): string | null {
+function readStoredMediaProvider(mediaId: string): string | null {
   if (typeof window === "undefined") return null;
   try {
     return (
       localStorage.getItem(getMediaProviderKey(mediaId)) ||
       sessionStorage.getItem(getMediaProviderKey(mediaId)) ||
-      localStorage.getItem(GLOBAL_PROVIDER_KEY) ||
       null
     );
+  } catch {
+    return null;
+  }
+}
+
+function readGlobalPreferredProvider(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(GLOBAL_PROVIDER_KEY) || null;
   } catch {
     return null;
   }
@@ -207,7 +212,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   const parsedTime = timeParam ? parseInt(timeParam, 10) : undefined;
 
   const [media, setMedia] = useState<MediaItem | null>(null);
-  const { getProgress } = useWatchHistory();
+  const getProgress = useHistoryStore((s) => s.getProgress);
 
   const parsedEp = parseEpisodeInfo(episodeId);
   const [activeSeason, setActiveSeason] = useState<number>(() => parsedEp.season || 1);
@@ -289,7 +294,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   useEffect(() => {
     if (!media || media.type === MediaType.MOVIE || episodeId) return;
 
-    const currentServer = serverParam || readStoredProvider(id);
+    const currentServer = serverParam || readStoredMediaProvider(id);
     const serverQuery = currentServer ? `&server=${encodeURIComponent(currentServer)}` : "";
 
     if (savedSeriesProgress?.episodeId) {
@@ -348,8 +353,9 @@ function WatchEpisodeSession({
   episodesLoading,
 }: WatchEpisodeSessionProps) {
   const router = useRouter();
-  const { getProgress, recordProgress } = useWatchHistory();
-  const { debridApiKey } = useUserStore();
+  const getProgress = useHistoryStore((s) => s.getProgress);
+  const recordProgress = useHistoryStore((s) => s.saveProgress);
+  const { debridApiKey, debridProvider: debridService } = useUserStore();
 
   const [availableStreams, setAvailableStreams] = useState<Stream[]>([]);
   const [currentStream, setCurrentStream] = useState<Stream | null>(null);
@@ -357,7 +363,7 @@ function WatchEpisodeSession({
 
   const [preferredProvider, setPreferredProvider] = useState<string | null>(() => {
     if (serverParam) return serverParam;
-    return readStoredProvider(id);
+    return readStoredMediaProvider(id);
   });
 
   // Lock initial resume target ONCE when entering this episode/movie so live progress
@@ -475,7 +481,13 @@ function WatchEpisodeSession({
       );
 
       const results = await Promise.allSettled([
-        debridProvider.getStreams(id, episodeId, media?.externalIds?.imdbId, debridApiKey),
+        debridProvider.getStreams(
+          id,
+          episodeId,
+          media?.externalIds?.imdbId,
+          debridApiKey,
+          debridService
+        ),
         atlanticProvider.getStreams(id, episodeId),
         ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
         vidyProvider.getStreams(id, episodeId),
@@ -498,24 +510,39 @@ function WatchEpisodeSession({
       const streams = rankStreamsByHealth(rawStreams, cachedHealth);
       setAvailableStreams(streams);
 
-      // Preserve user's explicit source selection across reloads, back navigation, and episodes
-      // unless the saved source is currently offline/down (never override explicit ?server= param).
+      // Preserve user's explicit per-title source selection across reloads, back navigation, and episodes
+      // unless it is offline/down. Only apply the global default when it is currently fast or moderate,
+      // so a previously selected slow/buffering server never traps unrelated titles.
       const epSavedProvider = getProgress(id, episodeId)?.provider;
       const seriesSavedProvider = getProgress(id)?.provider;
-      const target =
+      const explicitTarget =
         serverParam ||
         preferredProviderRef.current ||
-        readStoredProvider(id) ||
+        readStoredMediaProvider(id) ||
         epSavedProvider ||
         seriesSavedProvider;
 
       let matchedStream: Stream | undefined;
-      if (target) {
+      if (explicitTarget) {
         const candidate = streams.find(
-          (s) => s.provider.toLowerCase() === target.toLowerCase()
+          (s) => s.provider.toLowerCase() === explicitTarget.toLowerCase()
         );
         if (candidate && (serverParam || candidate.healthStatus !== "down")) {
           matchedStream = candidate;
+        }
+      } else {
+        const globalTarget = readGlobalPreferredProvider();
+        if (globalTarget) {
+          const candidate = streams.find(
+            (s) => s.provider.toLowerCase() === globalTarget.toLowerCase()
+          );
+          if (
+            candidate &&
+            candidate.healthStatus !== "down" &&
+            candidate.healthStatus !== "slow"
+          ) {
+            matchedStream = candidate;
+          }
         }
       }
 
@@ -523,7 +550,7 @@ function WatchEpisodeSession({
       setCurrentStream(chosenStream);
       setLoadedStreamKey(requestKey);
 
-      if (chosenStream && target && matchedStream) {
+      if (chosenStream && matchedStream) {
         preferredProviderRef.current = chosenStream.provider;
         setPreferredProvider(chosenStream.provider);
       }
@@ -542,7 +569,7 @@ function WatchEpisodeSession({
     return () => {
       active = false;
     };
-  }, [id, episodeId, media, debridApiKey, serverParam, isSeriesAwaitingEpisode, getProgress]);
+  }, [id, episodeId, media, debridApiKey, debridService, serverParam, isSeriesAwaitingEpisode, getProgress]);
 
   const isStreamPending = isSeriesAwaitingEpisode || loadedStreamKey !== activeStreamKey;
   const streamMatchesEpisode = !isStreamPending && Boolean(currentStream);
@@ -732,6 +759,14 @@ function WatchEpisodeSession({
       completed: percentage >= 90,
     });
   };
+
+  const handleTimeUpdateRef = useRef(handleTimeUpdate);
+  useEffect(() => {
+    handleTimeUpdateRef.current = handleTimeUpdate;
+  });
+  const stableOnTimeUpdate = useCallback((currentTime: number, duration: number, progressPct?: number) => {
+    handleTimeUpdateRef.current(currentTime, duration, progressPct);
+  }, []);
 
   const handleResumeAccept = () => {
     const targetPos = Math.max(0, Math.floor(startAt));
@@ -933,7 +968,7 @@ function WatchEpisodeSession({
       onResumeAccept={handleResumeAccept}
       onResumeDismiss={handleResumeDismiss}
       onStartOver={handleStartOver}
-      onTimeUpdate={handleTimeUpdate}
+      onTimeUpdate={stableOnTimeUpdate}
       onBack={handleBack}
       autoPlay
       episodes={media?.type !== MediaType.MOVIE ? seasonEpisodes : []}

@@ -34,7 +34,8 @@ export class DebridProvider extends BaseMediaProvider {
     mediaId: string,
     episodeId?: string,
     imdbId?: string,
-    debridKey?: string
+    debridKey?: string,
+    debridService: "realdebrid" | "torbox" = "realdebrid"
   ): Promise<Stream[]> {
     if (!imdbId && !mediaId.startsWith("tt")) {
       return [];
@@ -48,7 +49,9 @@ export class DebridProvider extends BaseMediaProvider {
       mediaType = MediaType.SERIES;
     }
 
-    const configPrefix = debridKey && debridKey.trim().length > 0 ? `realdebrid=${debridKey.trim()}|` : "";
+    const servicePrefix = debridService === "torbox" ? "torbox" : "realdebrid";
+    const configPrefix =
+      debridKey && debridKey.trim().length > 0 ? `${servicePrefix}=${debridKey.trim()}|` : "";
     let endpoint = "";
 
     if (mediaType === MediaType.MOVIE) {
