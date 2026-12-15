@@ -179,17 +179,6 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
       ),
   },
   {
-    id: "peachify",
-    name: "Peachify (Sandboxed HD)",
-    streamTitle: "Peachify Clean HD",
-    buildUrl: (t) =>
-      tmdbMovieOrTvUrl(
-        t,
-        (id) => `https://peachify.net/movie/${id}?autoplay=true`,
-        (id, s, e) => `https://peachify.net/tv/${id}/${s}/${e}?autoplay=true`
-      ),
-  },
-  {
     id: "vidly",
     name: "Vidly (Ad-Free Multi-Audio)",
     streamTitle: "Vidly Multi-Audio",

@@ -46,10 +46,6 @@ export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
     url: "https://player.xxiku.com/embed/movie/786892",
   },
   {
-    provider: "peachify",
-    url: "https://peachify.net/movie/786892?autoplay=true",
-  },
-  {
     provider: "vidly",
     url: "https://vidly.pro/embed/movie/786892",
   },
