@@ -94,7 +94,8 @@ function buildResumedEmbedUrl(
       prov === "vidup" ||
       prov === "vidqueen" ||
       prov === "vidgold" ||
-      prov === "vidmario"
+      prov === "vidmario" ||
+      prov === "cinezo"
     ) {
       parsed.searchParams.set("startAt", String(sec));
     } else {
@@ -133,7 +134,8 @@ function sendEmbedResumeMessage(
       prov === "vidgold" ||
       prov === "vidmario" ||
       prov === "cinezo" ||
-      prov === "vidcine"
+      prov === "vidcine" ||
+      prov === "zxcstream"
     ) {
       win.postMessage({ type: "seek", time: sec }, "*");
     } else if (prov === "vidking") {
@@ -443,12 +445,14 @@ export function VideoPlayer({
               nudgeMaxRetry: 8,
               progressive: true,
             });
+            let networkErrorRetries = 0;
             hlsRef.current = hls;
             hls.loadSource(stream.url);
             hls.attachMedia(video);
 
             hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
               if (cancelled || !hls) return;
+              networkErrorRetries = 0;
               const levels = data.levels
                 .map((lvl, index) => ({
                   index,
@@ -488,7 +492,14 @@ export function VideoPlayer({
               if (!hls || !data.fatal) return;
               switch (data.type) {
                 case Hls.ErrorTypes.NETWORK_ERROR:
-                  hls.startLoad();
+                  if (networkErrorRetries < 2) {
+                    networkErrorRetries += 1;
+                    hls.startLoad();
+                  } else {
+                    setBuffering(false);
+                    setStallSuggestedStreamId(stream.id);
+                    hls.destroy();
+                  }
                   break;
                 case Hls.ErrorTypes.MEDIA_ERROR:
                   hls.recoverMediaError();

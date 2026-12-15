@@ -22,12 +22,24 @@ export interface ProviderProbeTarget {
 
 export const PROVIDER_PROBE_TARGETS: ProviderProbeTarget[] = [
   {
+    provider: "cineruv",
+    url: "https://api.cineruv.website/api/stream?tmdbId=786892&type=movie",
+  },
+  {
     provider: "vumetokumo",
     url: "https://player.vumeto.live/embed/tv/94605/1/1?server=kumo&autoplay=true&autonext=false",
   },
   {
+    provider: "zxcstream",
+    url: "https://zxcstream.cc/player/movie/786892?autoplay=true",
+  },
+  {
     provider: "vumeto",
     url: "https://player.vumeto.live/embed/movie/786892?autoplay=true&autonext=false",
+  },
+  {
+    provider: "cinezo",
+    url: "https://player.cinezo.live/embed/movie/786892?autoplay=true",
   },
   {
     provider: "vidfast",

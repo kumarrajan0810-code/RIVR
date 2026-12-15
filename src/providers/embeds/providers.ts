@@ -31,6 +31,17 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
       ),
   },
   {
+    id: "zxcstream",
+    name: "ZXCStream (Ad-Free HD)",
+    streamTitle: "ZXCStream Ad-Free HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://zxcstream.cc/player/movie/${id}?autoplay=true`,
+        (id, s, e) => `https://zxcstream.cc/player/tv/${id}/${s}/${e}?autoplay=true`
+      ),
+  },
+  {
     id: "vumeto",
     name: "Vumeto (9-Server Auto)",
     streamTitle: "Vumeto Multi-CDN",
@@ -63,6 +74,18 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         (id) => `https://vidfast.vc/movie/${id}?autoPlay=true&theme=FFFFFF`,
         (id, s, e) =>
           `https://vidfast.vc/tv/${id}/${s}/${e}?autoPlay=true&nextButton=true&autoNext=true&theme=FFFFFF`
+      ),
+  },
+  {
+    id: "cinezo",
+    name: "Cinezo Multi-CDN",
+    streamTitle: "Cinezo Multi-CDN",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://player.cinezo.live/embed/movie/${id}?autoplay=true&poster=true&chromecast=false&download=false`,
+        (id, s, e) =>
+          `https://player.cinezo.live/embed/tv/${id}/${s}/${e}?autoplay=true&poster=true&chromecast=false&download=false`
       ),
   },
   {

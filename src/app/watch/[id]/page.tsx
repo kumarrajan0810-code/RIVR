@@ -10,15 +10,16 @@ import { atlanticProvider } from "@/providers/atlantic/provider";
 import { discoveredEmbedProviders } from "@/providers/embeds/providers";
 import { cineProProvider } from "@/providers/cinepro/provider";
 import { debridProvider } from "@/providers/debrid/provider";
+import { cineruvProvider } from "@/providers/cineruv/provider";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useUserStore } from "@/stores/userStore";
 import { parseEpisodeInfo } from "@/lib/utils";
-import { MediaType, type Stream, type MediaItem, type Episode, type ProviderHealthStatus } from "@/providers/core/types";
+import { MediaType, Quality, StreamType, type Stream, type MediaItem, type Episode, type ProviderHealthStatus } from "@/providers/core/types";
 import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/health";
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v4";
+const HEALTH_CACHE_KEY = "revara_provider_health_v5";
 const HEALTH_CACHE_TTL_MS = 180_000;
 const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
@@ -149,10 +150,28 @@ function rankStreamsByHealth(
   return enriched
     .map((stream, index) => ({ stream, index }))
     .sort((a, b) => {
-      // Keep zero-buffer Debrid CDN streams at the top whenever available
-      const aDebrid = a.stream.provider === "debrid" ? 0 : 1;
-      const bDebrid = b.stream.provider === "debrid" ? 0 : 1;
-      if (aDebrid !== bDebrid) return aDebrid - bDebrid;
+      // Keep zero-buffer Debrid CDN streams first, then direct zero-proxy HD HLS streams
+      const aTier =
+        a.stream.provider === "debrid"
+          ? 0
+          : a.stream.isHls &&
+              a.stream.type === StreamType.HLS &&
+              a.stream.healthStatus !== "down" &&
+              a.stream.quality !== Quality.Q480 &&
+              a.stream.quality !== Quality.Q360
+            ? 1
+            : 2;
+      const bTier =
+        b.stream.provider === "debrid"
+          ? 0
+          : b.stream.isHls &&
+              b.stream.type === StreamType.HLS &&
+              b.stream.healthStatus !== "down" &&
+              b.stream.quality !== Quality.Q480 &&
+              b.stream.quality !== Quality.Q360
+            ? 1
+            : 2;
+      if (aTier !== bTier) return aTier - bTier;
 
       const aRank = a.stream.healthStatus ? STATUS_RANK[a.stream.healthStatus] : 1;
       const bRank = b.stream.healthStatus ? STATUS_RANK[b.stream.healthStatus] : 1;
@@ -473,7 +492,7 @@ function WatchEpisodeSession({
     const requestKey = `${id}::${episodeId || "movie"}`;
 
     async function loadStreams() {
-      const topEmbedIds = ["vumetokumo", "vumeto", "cinesrc", "vidfast", "vsembed", "vidapi"];
+      const topEmbedIds = ["vumetokumo", "zxcstream", "vumeto", "cinesrc", "vidfast", "vsembed"];
       const topEmbeds = topEmbedIds
         .map((eid) => discoveredEmbedProviders.find((p) => p.id === eid))
         .filter((p): p is (typeof discoveredEmbedProviders)[number] => Boolean(p));
@@ -489,6 +508,7 @@ function WatchEpisodeSession({
           debridApiKey,
           debridService
         ),
+        cineruvProvider.getStreams(id, episodeId, media?.externalIds?.tmdbId),
         atlanticProvider.getStreams(id, episodeId),
         ...topEmbeds.map((provider) => provider.getStreams(id, episodeId)),
         vidyProvider.getStreams(id, episodeId),
