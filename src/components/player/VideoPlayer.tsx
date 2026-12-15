@@ -95,7 +95,9 @@ function buildResumedEmbedUrl(
       prov === "vidqueen" ||
       prov === "vidgold" ||
       prov === "vidmario" ||
-      prov === "cinezo"
+      prov === "cinezo" ||
+      prov === "vidly" ||
+      prov === "vidcore"
     ) {
       parsed.searchParams.set("startAt", String(sec));
     } else {
@@ -135,7 +137,10 @@ function sendEmbedResumeMessage(
       prov === "vidmario" ||
       prov === "cinezo" ||
       prov === "vidcine" ||
-      prov === "zxcstream"
+      prov === "zxcstream" ||
+      prov === "vidcore" ||
+      prov === "vidly" ||
+      prov === "xxiku"
     ) {
       win.postMessage({ type: "seek", time: sec }, "*");
     } else if (prov === "vidking") {

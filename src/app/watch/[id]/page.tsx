@@ -19,7 +19,7 @@ import { PROVIDER_PROBE_TARGETS, classifyProviderLatency } from "@/providers/hea
 import { MOCK_EPISODES } from "@/providers/mock/data";
 
 const GLOBAL_PROVIDER_KEY = "revara_global_preferred_provider";
-const HEALTH_CACHE_KEY = "revara_provider_health_v5";
+const HEALTH_CACHE_KEY = "revara_provider_health_v6";
 const HEALTH_CACHE_TTL_MS = 180_000;
 const BROWSER_PROBE_TIMEOUT_MS = 4_500;
 
@@ -492,7 +492,7 @@ function WatchEpisodeSession({
     const requestKey = `${id}::${episodeId || "movie"}`;
 
     async function loadStreams() {
-      const topEmbedIds = ["vumetokumo", "zxcstream", "vumeto", "cinesrc", "vidfast", "vsembed"];
+      const topEmbedIds = ["vumetokumo", "zxcstream", "vumeto", "vidcore", "cinesrc", "vidfast"];
       const topEmbeds = topEmbedIds
         .map((eid) => discoveredEmbedProviders.find((p) => p.id === eid))
         .filter((p): p is (typeof discoveredEmbedProviders)[number] => Boolean(p));

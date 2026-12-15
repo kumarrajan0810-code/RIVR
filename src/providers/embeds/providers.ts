@@ -16,6 +16,18 @@ function tmdbMovieOrTvUrl(
     : tvUrl(target.tmdbId, target.season, target.episode);
 }
 
+function tmdbOrAnimeUrl(
+  target: ParsedMediaTarget,
+  movieUrl: (tmdbId: number) => string,
+  tvUrl: (tmdbId: number, season: number, episode: number) => string,
+  animeUrl: (anilistId: number, episode: number) => string
+): string | null {
+  if (target.mediaType === MediaType.ANIME && target.anilistId && !Number.isNaN(target.anilistId)) {
+    return animeUrl(target.anilistId, target.episode);
+  }
+  return tmdbMovieOrTvUrl(target, movieUrl, tvUrl);
+}
+
 // Fast, verified active global embed providers (benchmarked CDN speeds & clean embed policy).
 const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
   {
@@ -141,6 +153,51 @@ const DISCOVERED_EMBED_DEFINITIONS: EmbedProviderDefinition[] = [
         t,
         (id) => `https://vidsrc.su/embed/movie/${id}?autoplay=true`,
         (id, s, e) => `https://vidsrc.su/embed/tv/${id}/${s}/${e}?autoplay=true`
+      ),
+  },
+  {
+    id: "vidcore",
+    name: "VidCore (Clean HD)",
+    streamTitle: "VidCore Clean HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidcore.io/movie/${id}?autoplay=true`,
+        (id, s, e) => `https://vidcore.io/tv/${id}/${s}/${e}?autoplay=true`
+      ),
+  },
+  {
+    id: "xxiku",
+    name: "XXIKU (Multi-Server + Anime)",
+    streamTitle: "XXIKU Multi-Server",
+    buildUrl: (t) =>
+      tmdbOrAnimeUrl(
+        t,
+        (id) => `https://player.xxiku.com/embed/movie/${id}`,
+        (id, s, e) => `https://player.xxiku.com/embed/tv/${id}/${s}/${e}`,
+        (anilistId, e) => `https://player.xxiku.com/embed/anime/${anilistId}/${e}`
+      ),
+  },
+  {
+    id: "peachify",
+    name: "Peachify (Sandboxed HD)",
+    streamTitle: "Peachify Clean HD",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://peachify.net/movie/${id}?autoplay=true`,
+        (id, s, e) => `https://peachify.net/tv/${id}/${s}/${e}?autoplay=true`
+      ),
+  },
+  {
+    id: "vidly",
+    name: "Vidly (Ad-Free Multi-Audio)",
+    streamTitle: "Vidly Multi-Audio",
+    buildUrl: (t) =>
+      tmdbMovieOrTvUrl(
+        t,
+        (id) => `https://vidly.pro/embed/movie/${id}`,
+        (id, s, e) => `https://vidly.pro/embed/tv/${id}/${s}/${e}`
       ),
   },
   {
